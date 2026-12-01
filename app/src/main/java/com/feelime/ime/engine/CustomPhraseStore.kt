@@ -54,7 +54,8 @@ object CustomPhraseStore {
     // 20：builtin-words.tsv 批量加入含「么」高频词的 mo 变体（scripts/generate-me-mo-variants.py）。
     // 24：builtin-words.tsv 新增「杜富国」。
     // 25：builtin-words.tsv 新增「爱你老己」「我要验牌」「高市早苗」「内坦亚胡」。
-    private const val DERIVE_VERSION = 25
+    // 26：builtin-words.tsv 新增「洪特」「泡利」。
+    private const val DERIVE_VERSION = 26
 
     private const val T9_DIGITS = "22233344455566677778889999"
 
