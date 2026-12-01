@@ -329,9 +329,14 @@ class ClipboardStore(private val context: Context) {
             if (trimmed.isEmpty() || id.startsWith("f")) return@post
             synchronized(prefs) {
                 val items = PanelCodec.parse(prefs.getString(KEY, "").orEmpty())
-                if (items.none { it.id == id }) return@post
+                val old = items.firstOrNull { it.id == id } ?: return@post
                 val next = items.map { if (it.id == id) it.copy(text = trimmed) else it }
                 prefs.edit().putString(KEY, PanelCodec.serialize(next)).commit()
+                // 系统剪贴板仍是改前原文时抑制它，否则下次聚焦补录会把
+                // 原文当新内容插回历史（同 clear/remove 的抑制标记）。
+                if (old.text != trimmed && currentClipText() == old.text) {
+                    suppress.snapshot(fingerprintOf(old.text))
+                }
             }
             onChanged?.invoke()
         }
