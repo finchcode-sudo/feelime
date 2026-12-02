@@ -58,7 +58,8 @@ object CustomPhraseStore {
     // 27：builtin-words.tsv 新增「天玑阁」。
     // 28：builtin-words.tsv 新增「普赛」。
     // 29：builtin-words.tsv 新增「兰姆达」。
-    private const val DERIVE_VERSION = 29
+    // 30：builtin-words.tsv 新增「节面数」「势箱」。
+    private const val DERIVE_VERSION = 30
 
     private const val T9_DIGITS = "22233344455566677778889999"
 
