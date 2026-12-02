@@ -60,7 +60,8 @@ object CustomPhraseStore {
     // 29：builtin-words.tsv 新增「兰姆达」。
     // 30：builtin-words.tsv 新增「节面数」「势箱」。
     // 31：builtin-words.tsv 新增「角量子数」「磁量子数」「休克尔」「厄米」。
-    private const val DERIVE_VERSION = 31
+    // 32：builtin-words.tsv 新增「微扰理论」「晶胞」「亲核取代」「亲核加成」「亲电加成」。
+    private const val DERIVE_VERSION = 32
 
     private const val T9_DIGITS = "22233344455566677778889999"
 
