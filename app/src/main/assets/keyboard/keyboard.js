@@ -3299,10 +3299,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const desired = Math.max(base, this.inkDesiredHeight());
             if (typeof Native.setTransientKeyboardHeight === 'function') {
                 if (desired > base) {
-                    if (this._inkBoost !== desired) {
-                        this._inkBoost = desired;
-                        this.call(() => Native.setTransientKeyboardHeight(desired, this.token));
-                    }
+                    // 不按「值没变」去重：键盘每次重新弹出，原生都会把 override 重置回
+                    // 保存值，页面却还记着上次的值，去重会让原生保持矮、页面按高排版。
+                    // 原生侧同值是空操作，每次重发没有代价。
+                    this._inkBoost = desired;
+                    this.call(() => Native.setTransientKeyboardHeight(desired, this.token));
                     this.applyKbHeightLocal(desired);
                 } else {
                     this.releaseInkBoost();
