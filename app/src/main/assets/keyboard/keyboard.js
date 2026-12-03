@@ -1419,6 +1419,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
     // 手写控制行键高（CSS px）：固定值，不参与 --kb-row-h 预算（键盘
     // 高度调节的弹性全部给书写面板）。
     const INK_CONTROL_ROW_H = 46;
+    // 手写书写区目标宽高比（pad 自身，不含右侧窄列）与右列宽（对应 .ink-side）。
+    const INK_PAD_ASPECT = 1.4;
+    const INK_SIDE_W = 58;
     // 长按菜单的默认勾选集（round-6 用户拍板）：英文/全拼/双拼/九宫格/
     // 笔画。手写实验性（识别率有限）不默认进菜单，用户主动勾选才显示。
     const DEFAULT_MENU_MODES = ['direct', 'pinyin', 'double-pinyin', 't9', 'stroke'];
@@ -3237,13 +3240,15 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 item.item.classList.toggle('sel', item === this.popup.selected));
         }
 
-        /** 手写模式的高度预算（竖屏）：面板宽高比钉在 1.15:1（2026-11-27 用户要求书写区更大，原 1.6:1）（wetype
-         * 实测 984×590 口径），键盘总高 = 顶部 chrome + 控制行 + 面板。
+        /** 手写模式的高度预算（竖屏）：书写面板（扣掉右侧窄列后的 pad）宽高比
+         * 钉在 INK_PAD_ASPECT:1（2026-12-03 用户要求书写区更大；之前高度与其他
+         * 模式统一，pad 只剩约 2.25:1 的扁条），键盘总高 = 顶部 chrome + 控制行
+         * + 面板。只在手写模式临时抬高（不写 pref）。
          * 横屏不改总高（native 钳半屏，预算本就见底，面板改左右布局
          * 竖向铺满——见 .ink-layout 的横屏分支）。 */
         inkPanelTarget() {
-            const width = Math.max(0, (window.innerWidth || 0) - 8);
-            return Math.round(width / 1.15);
+            const padWidth = Math.max(0, (window.innerWidth || 0) - 8 - INK_SIDE_W - 5);
+            return Math.round(padWidth / INK_PAD_ASPECT);
         }
 
         /** 手写键面的固定纵向开销：拼音带 + 候选条槽 + 控制行 + 底部
@@ -3283,16 +3288,40 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const stored = this.storedKbHeight();
             const base = stored > 0 ? stored : (this.heightDefaultCss || 272);
             if (this.landscape || this.mode !== 'handwriting') {
+                // 离开手写（或转横屏）：撤掉手写的临时增高，高度回到用户保存值。
+                this.releaseInkBoost();
                 if (this.kbHeight !== base) this.applyKbHeightLocal(base);
                 return;
             }
-            // 抬升判定不能只比 JS 曾请求过的值（codex 二轮 P2-6）：收起
-            // 期间设置页把 native 高度改低于手写下限时，kbHeight 旧值仍
-            // 等于 desired → 永不发桥 → 面板可写高度不足。以「JS 认知与
-            // native 权威值取大」为基准，任一低于下限就重推。
-            const desired = Math.max(base, this.inkChromeHeight() + 96);
+            // 手写竖屏：高度 = max(用户保存值, 书写区目标高)。抬高走 transient
+            // 桥（只改原生内存 override，不写 pref），其他模式的高度不受影响；
+            // 值不变不重复发桥。旧原生没有 transient 桥则退回仅保下限的旧行为。
+            const desired = Math.max(base, this.inkDesiredHeight());
+            if (typeof Native.setTransientKeyboardHeight === 'function') {
+                if (desired > base) {
+                    if (this._inkBoost !== desired) {
+                        this._inkBoost = desired;
+                        this.call(() => Native.setTransientKeyboardHeight(desired, this.token));
+                    }
+                    this.applyKbHeightLocal(desired);
+                } else {
+                    this.releaseInkBoost();
+                    if (this.kbHeight !== base) this.applyKbHeightLocal(base);
+                }
+                return;
+            }
+            const floor = Math.max(base, this.inkChromeHeight() + 96);
             const authoritative = Math.max(this.kbHeight, base);
-            if (authoritative !== desired) this.applyKbHeight(desired);
+            if (authoritative !== floor) this.applyKbHeight(floor);
+        }
+
+        /** 撤销手写的临时增高（传 0：原生重读用户保存的高度）。 */
+        releaseInkBoost() {
+            if (!this._inkBoost) return;
+            this._inkBoost = 0;
+            if (typeof Native.setTransientKeyboardHeight === 'function') {
+                this.call(() => Native.setTransientKeyboardHeight(0, this.token));
+            }
         }
 
         /** 「按权威值对齐本地布局」专用：不发高度桥、不写 pref。
