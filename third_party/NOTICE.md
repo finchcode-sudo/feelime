@@ -41,7 +41,11 @@ The mixed Chinese-English OfflinePunctuation CT-Transformer uses the official
 Apache-2.0 punctuation archive; its archive and extracted `model.int8.onnx`
 hashes are recorded in the same manifest.
 
-No code, library, model, or dictionary is extracted from any third-party input method.
+No code, library, model, or dictionary is extracted from any third-party input method,
+with one exception: `HandwritingSeq.kt` ports the stroke preprocessing of CyIME
+(https://github.com/Cyletix/CyIME, GPL-3.0, handwriting/HandwritingInference.kt and
+jni/handwriting_jni.cc). The optional stroke model `ochwpro` (ModelScope bikeand/ochwpro,
+MIT, SHA-256 in `scripts/setup-assets.sh`) is downloaded at build time, not stored in git.
 
 Saved phrase shortcut initials are derived from the pinned Rime Luna Pinyin
 dictionary and the existing OpenCC conversion data. Source, license, generator

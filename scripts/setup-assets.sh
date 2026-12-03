@@ -92,6 +92,20 @@ if ! echo "$INK_SHA256  $INK_ASSET_DIR/model.onnx" | sha256sum --check --status;
     install -m 0644 "$CACHE_DIR/melnyk-net-int8.onnx" "$INK_ASSET_DIR/model.onnx"
 fi
 
+# 笔画序列手写模型 ochwpro（MIT，ModelScope bikeand/ochwpro；CyIME 的 GitHub release 镜像）：
+# 有它就优先用（连笔、生僻字更好），没有就退回上面的图像模型。sha256 取自 CyIME 的模型目录。
+OCH_BASE="https://github.com/Cyletix/CyIME/releases/download/models"
+OCH_MODEL_SHA256="8a6095f9ccd222fa391d4e98e2795f478d3d88daaa62d4844677fac18c7acb02"
+OCH_INDEX_SHA256="171cf2ac23731428ac9dd28f64be82dece5f66a0ca3d674ffb3b567b51532176"
+if ! echo "$OCH_MODEL_SHA256  $INK_ASSET_DIR/ochwpro.onnx" | sha256sum --check --status; then
+    download_and_verify "$OCH_BASE/ochwpro-v1.2-ochwpro.onnx" "$CACHE_DIR/ochwpro-v1.2.onnx" "$OCH_MODEL_SHA256"
+    install -m 0644 "$CACHE_DIR/ochwpro-v1.2.onnx" "$INK_ASSET_DIR/ochwpro.onnx"
+fi
+if ! echo "$OCH_INDEX_SHA256  $INK_ASSET_DIR/char_index.json" | sha256sum --check --status; then
+    download_and_verify "$OCH_BASE/ochwpro-v1.0-char_index.json" "$CACHE_DIR/ochwpro-char_index.json" "$OCH_INDEX_SHA256"
+    install -m 0644 "$CACHE_DIR/ochwpro-char_index.json" "$INK_ASSET_DIR/char_index.json"
+fi
+
 echo "Feelime streaming ASR, final-pass ASR, punctuation, and handwriting models are ready."
 echo "  AAR:    $LIB_DIR/$AAR_NAME"
 echo "  models: $MODELS_ROOT"

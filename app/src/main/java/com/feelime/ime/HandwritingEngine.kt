@@ -59,6 +59,12 @@ class HandwritingEngine(
     private var environment: OrtEnvironment? = null
     private var vocabulary: List<String> = emptyList()
     private var inputName: String? = null
+    // 笔画序列模型（ochwpro）：assets 里有就优先用，没有退回上面的图像模型。
+    @Volatile private var seqSession: OrtSession? = null
+    private var seqDataName: String? = null
+    private var seqMaskName: String? = null
+    private var seqVocabulary: List<String> = emptyList()
+    private var seqAttempted = false
     @Volatile private var released = false
 
     private class LastInk(val payload: String, val texts: List<String>)
@@ -81,7 +87,7 @@ class HandwritingEngine(
         InkSampleStore.appendAsync(context, line)
     }
 
-    fun isModelAvailable(): Boolean = modelStore.sourceFor(MODEL_ROLE) != null
+    fun isModelAvailable(): Boolean = seqAssetsPresent() || modelStore.sourceFor(MODEL_ROLE) != null
 
     fun recognizeInk(reqId: Int, payload: String, pageToken: String) {
         if (released) return
@@ -136,6 +142,7 @@ class HandwritingEngine(
         }
         Diagnostics.logCritical("inkParse", "e=$engineId req=$reqId strokes=${request.strokes.size} " +
             "points=${request.strokes.sumOf { it.size }}")
+        if (ensureSeqSession()) return recognizeSeq(reqId, payload, request)
         if (!ensureSession()) return InkResult(reqId, emptyList(), "unavailable")
         val activeSession = checkNotNull(session)
         val transform = HandwritingInk.inkTransform(request.strokes, SIZE_PX.toFloat())
@@ -210,6 +217,95 @@ class HandwritingEngine(
         } finally { nativeStep("tensor-close") { tensor.close() } }
     }
 
+    private fun seqAssetsPresent(): Boolean = runCatching {
+        context.assets.open(SEQ_MODEL_ASSET).close()
+        context.assets.open(SEQ_VOCAB_ASSET).close()
+    }.isSuccess
+
+    /** 笔画序列模型：笔画点序列直接入模型（不渲染位图），softmax 后只留汉字，再走先验重排。 */
+    private fun recognizeSeq(reqId: Int, payload: String, request: HandwritingInk.InkRequest): InkResult {
+        val activeSession = checkNotNull(seqSession)
+        val sequence = HandwritingSeq.toSequence(HandwritingSeq.simplifyCursive(request.strokes))
+        if (sequence.length == 0) return InkResult(reqId, emptyList(), null)
+        val env = checkNotNull(environment)
+        val data = nativeStep("seq-tensor") {
+            OnnxTensor.createTensor(env, java.nio.FloatBuffer.wrap(sequence.data),
+                longArrayOf(1, HandwritingSeq.FIXED_LEN.toLong(), HandwritingSeq.FEAT_DIM.toLong()))
+        }
+        try {
+            val mask = nativeStep("seq-mask") {
+                OnnxTensor.createTensor(env, java.nio.ByteBuffer.wrap(HandwritingSeq.mask(sequence.length)),
+                    longArrayOf(1, HandwritingSeq.FIXED_LEN.toLong()), OnnxJavaType.BOOL)
+            }
+            try {
+                val output = nativeStep("seq-run") {
+                    activeSession.run(mapOf(checkNotNull(seqDataName) to data, checkNotNull(seqMaskName) to mask))
+                }
+                try {
+                    val logits = nativeStep("seq-output") {
+                        val result = output[0] as OnnxTensor
+                        require(result.info.type == OnnxJavaType.FLOAT) { "output must be float" }
+                        val buffer = result.floatBuffer
+                        FloatArray(buffer.remaining()).also { buffer.get(it) }
+                    }
+                    val pool = HandwritingSeq.rankHan(HandwritingSeq.softmax(logits), seqVocabulary, HandwritingRerank.POOL)
+                    val candidates = HandwritingRerank.rerank(pool, request.strokes.size, priors())
+                    lastInk = LastInk(payload, candidates.map { it.text })
+                    Diagnostics.logCritical("inkDecode", "e=$engineId req=$reqId seq n=${candidates.size}")
+                    return InkResult(reqId, candidates, null)
+                } finally { nativeStep("seq-output-close") { output.close() } }
+            } finally { nativeStep("seq-mask-close") { mask.close() } }
+        } finally { nativeStep("seq-tensor-close") { data.close() } }
+    }
+
+    /** 只尝试一次：assets 里没有模型/字表、或模型形状不符，都静默退回图像模型。 */
+    private fun ensureSeqSession(): Boolean {
+        if (seqSession != null) return true
+        if (seqAttempted) return false
+        seqAttempted = true
+        if (!seqAssetsPresent()) return false
+        var pending: OrtSession? = null
+        return try {
+            val bytes = nativeStep("seq-model-read") { context.assets.open(SEQ_MODEL_ASSET).use { it.readBytes() } }
+            val vocab = nativeStep("seq-vocab-read") {
+                HandwritingSeq.parseCharIndex(context.assets.open(SEQ_VOCAB_ASSET).use { it.readBytes().decodeToString() })
+            }
+            require(vocab.isNotEmpty()) { "seq vocabulary empty" }
+            val env = nativeStep("environment-create") { OrtEnvironment.getEnvironment() }
+            val options = nativeStep("options-create") { OrtSession.SessionOptions() }
+            val created = try {
+                nativeStep("options-threads") { options.setIntraOpNumThreads(1) }
+                nativeStep("seq-session-create") { env.createSession(bytes, options) }.also { pending = it }
+            } finally { nativeStep("options-close") { options.close() } }
+            val inputs = created.inputInfo
+            require(inputs.size == 2 && created.outputInfo.size == 1) { "seq model must have 2 inputs and 1 output" }
+            var dataName: String? = null
+            var maskName: String? = null
+            for ((name, node) in inputs) {
+                val info = node.info as? TensorInfo ?: error("input must be tensor")
+                when {
+                    info.type == OnnxJavaType.FLOAT && info.shape.size == 3 && info.shape[2] == HandwritingSeq.FEAT_DIM.toLong() -> dataName = name
+                    info.type == OnnxJavaType.BOOL && info.shape.size == 2 -> maskName = name
+                }
+            }
+            require(dataName != null && maskName != null) { "seq model inputs must be float[1,200,5] + bool[1,200]" }
+            environment = env
+            seqVocabulary = vocab
+            seqDataName = dataName
+            seqMaskName = maskName
+            seqSession = created
+            pending = null
+            Diagnostics.logCritical("inkSession", "e=$engineId seq ready vocab=${vocab.size}")
+            true
+        } catch (failure: Throwable) {
+            Log.w(TAG, "seq handwriting model load failed, falling back", failure)
+            Diagnostics.logCritical("inkSession", "e=$engineId seq fail ${failure.javaClass.name}: ${(failure.message ?: "").take(100)}")
+            false
+        } finally {
+            pending?.let { failed -> runCatching { failed.close() } }
+        }
+    }
+
     private fun loadVocabulary(): List<String> = context.assets.open(VOCAB_ASSET).use { stream ->
         val parsed = org.json.JSONArray(stream.readBytes().decodeToString())
         List(parsed.length()) { parsed.optString(it) }
@@ -269,6 +365,11 @@ class HandwritingEngine(
     }
 
     private fun closeSession() {
+        val ownedSeq = seqSession
+        seqSession = null
+        seqVocabulary = emptyList()
+        if (ownedSeq != null) runCatching { ownedSeq.close() }
+            .onFailure { Log.w(TAG, "seq session close failed", it) }
         val owned = session
         session = null
         inputName = null
@@ -291,6 +392,8 @@ class HandwritingEngine(
         const val MODEL_ROLE = "handwriting-rec"
         const val MODEL_FILE = "handwriting/model.onnx"
         private const val VOCAB_ASSET = "engine-data/handwriting/vocab.json"
+        private const val SEQ_MODEL_ASSET = "handwriting/ochwpro.onnx"
+        private const val SEQ_VOCAB_ASSET = "handwriting/char_index.json"
 
         /** §4.1 钉死参数（v1 实证保留）+ v2 预处理参数（Melnyk-Net 口径）。 */
         const val SIZE_PX = 256
