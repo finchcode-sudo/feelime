@@ -2405,12 +2405,12 @@ test('symbol category strip lists all batches with stable keys', {since: '3.28.0
     const cats = [...world.document.querySelectorAll('[data-sym-cat]')];
     equal(
         cats.map(c => c.dataset.symCat).join(','),
-        'common,recent,quote,more,money,math,script,special,arrows,num,hira,kata,greek',
+        'common,recent,quote,more,money,math,chem,script,special,arrows,num,hira,kata,greek,greekU',
         'category keys frozen',
     );
     equal(
         cats.map(c => c.textContent).join(','),
-        '常用En,最近,引号En,更多,货币,数学,上下标,特殊,方向,序号,平假名,片假名,希腊',
+        '常用En,最近,引号En,更多,货币,数学,化学,上下标,特殊,方向,序号,平假名,片假名,希腊,希腊大写',
         'labels aligned with the category list (paired tables carry 中/En badges)',
     );
     // Japanese kana and Greek are newer symbol-layer additions.
@@ -2432,7 +2432,13 @@ test('symbol category strip lists all batches with stable keys', {since: '3.28.0
     world.tap(cats.find(c => c.dataset.symCat === 'kata'));
     assert(keyText().includes('ア'), 'katakana row present');
     world.tap(cats.find(c => c.dataset.symCat === 'greek'));
-    assert(keyText().includes('Α'), 'greek caps present');
+    assert(keyText().includes('π') && keyText().includes('σ') && keyText().includes('ω'),
+        'greek lowercase present (pi/sigma/omega were cut off by the 29-cell grid)');
+    world.tap(cats.find(c => c.dataset.symCat === 'greekU'));
+    assert(keyText().includes('Α') && keyText().includes('Ω'), 'greek caps present');
+    world.tap(cats.find(c => c.dataset.symCat === 'chem'));
+    assert(keyText().includes('⇌') && keyText().includes('ħ') && keyText().includes('∇'),
+        'chem category carries reversible arrow, h-bar and nabla');
     // The backspace key occupies the last cell of row 3 in every category.
     equal(world.$('symGrid').children[2].children[9].dataset.role, 'backspace',
         'row 3 ends with backspace');
