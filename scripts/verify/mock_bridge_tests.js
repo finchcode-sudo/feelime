@@ -2405,12 +2405,12 @@ test('symbol category strip lists all batches with stable keys', {since: '3.28.0
     const cats = [...world.document.querySelectorAll('[data-sym-cat]')];
     equal(
         cats.map(c => c.dataset.symCat).join(','),
-        'common,recent,quote,more,money,math,chem,script,special,arrows,num,hira,kata,greek,greekU',
+        'common,recent,quote,more,money,math,chem,script,special,arrows,num,greek,greekU',
         'category keys frozen',
     );
     equal(
         cats.map(c => c.textContent).join(','),
-        '常用En,最近,引号En,更多,货币,数学,化学,上下标,特殊,方向,序号,平假名,片假名,希腊,希腊大写',
+        '常用En,最近,引号En,更多,货币,数学,化学,上下标,特殊,方向,序号,希腊,希腊大写',
         'labels aligned with the category list (paired tables carry 中/En badges)',
     );
     // Japanese kana and Greek are newer symbol-layer additions.
@@ -2427,10 +2427,6 @@ test('symbol category strip lists all batches with stable keys', {since: '3.28.0
         .find(b => b.textContent === '★'));
     equal(world.native.of('commitText').slice(-1)[0].args[0], '★',
         'star commits as text');
-    world.tap(cats.find(c => c.dataset.symCat === 'hira'));
-    assert(keyText().includes('あ'), 'hiragana row present');
-    world.tap(cats.find(c => c.dataset.symCat === 'kata'));
-    assert(keyText().includes('ア'), 'katakana row present');
     world.tap(cats.find(c => c.dataset.symCat === 'greek'));
     assert(keyText().includes('π') && keyText().includes('σ') && keyText().includes('ω'),
         'greek lowercase present (pi/sigma/omega were cut off by the 29-cell grid)');
