@@ -6901,9 +6901,16 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 if (category.id === 'more') return;
                 const b = document.createElement('button');
                 b.className = 'sym-cat' + (category.id === this.symbolCat ? ' active' : '');
-                b.textContent = t(category.label);
+                b.textContent = t(category.label) + (VARIANT_TABLES[category.id]
+                    ? '·' + (this.variantNow(category.id) === 'zh' ? '中' : 'En') : '');
                 b.addEventListener('click', () => {
                     this.hideSymCatPopup();
+                    // 已在该页再点一次：中/En 双表页切换另一张表（与分类栏二次点按一致）。
+                    if (VARIANT_TABLES[category.id] && this.symbolCat === category.id) {
+                        this.tableVariants[category.id] = this.variantNow(category.id) === 'zh' ? 'en' : 'zh';
+                        this.renderSymbols();
+                        return;
+                    }
                     this.jumpToSymbolCat(category.id);
                 });
                 box.append(b);
@@ -6922,14 +6929,16 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             this.hideSymCatPopup();
             const bar = document.getElementById('symCatBar');
             if (!bar) return;
-            const gb = this.symbolCat === 'more' ||
-                (this.symbolCat === 'common' && this.variantNow('common') === 'en');
-            bar.classList.toggle('gboard', gb);
             const more = this.symbolCat === 'more';
+            const gb = more || this.symbolCat === 'common';
+            bar.classList.toggle('gboard', gb);
+            const zh = !more && this.variantNow('common') === 'zh';
             const left = document.getElementById('symGbLeft');
             const right = document.getElementById('symGbRight');
-            if (left) left.textContent = more ? '<' : ',';
-            if (right) right.textContent = more ? '>' : '.';
+            const space = document.getElementById('symGbSpace');
+            if (left) left.textContent = more ? '<' : (zh ? '，' : ',');
+            if (right) right.textContent = more ? '>' : (zh ? '。' : '.');
+            if (space) space.textContent = zh ? '中文' : 'English';
         }
 
         renderSymbols() {
