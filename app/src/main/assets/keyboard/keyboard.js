@@ -6891,45 +6891,84 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const layer = document.getElementById('symbolLayer');
             if (!layer) return;
             this.hideSymCatPopup();
-            // 左侧竖排分类列（可滚动）+ 底部「返回」；右侧仍是当前符号页。
             const pop = document.createElement('div');
             pop.id = 'symCatPopup';
-            const list = document.createElement('div');
-            list.className = 'sym-pop-list';
-            SYMBOL_CATEGORIES.forEach(category => {
-                if (category.id === 'custom' && !this.hasCustomRows()) return;
-                if (category.id === 'more') return;
+            pop.addEventListener('click', e => { if (e.target === pop) this.hideSymCatPopup(); });
+            const box = document.createElement('div');
+            box.className = 'sym-pop-box';
+            this.symbolCatList().forEach(category => {
                 const b = document.createElement('button');
                 b.className = 'sym-cat' + (category.id === this.symbolCat ? ' active' : '');
-                b.textContent = t(category.label) + (VARIANT_TABLES[category.id]
-                    ? '·' + (this.variantNow(category.id) === 'zh' ? '中' : 'En') : '');
+                b.textContent = this.symCatLabel(category);
                 b.addEventListener('click', () => {
-                    // 已在该页再点一次：中/En 双表页切换另一张表。
-                    if (VARIANT_TABLES[category.id] && this.symbolCat === category.id) {
-                        this.tableVariants[category.id] = this.variantNow(category.id) === 'zh' ? 'en' : 'zh';
-                        this.renderSymbols();
-                        return;
-                    }
-                    this.jumpToSymbolCat(category.id);
+                    this.hideSymCatPopup();
+                    this.pickSymbolCat(category.id);
                 });
-                list.append(b);
+                box.append(b);
             });
-            const back = document.createElement('button');
-            back.className = 'sym-cat sym-pop-back';
-            back.textContent = t('返回');
-            back.addEventListener('click', () => this.hideSymCatPopup());
-            pop.append(list, back);
-            layer.classList.add('cat-open');
+            pop.append(box);
             layer.append(pop);
-            const active = list.querySelector('.active');
-            if (active && active.scrollIntoView) active.scrollIntoView({ block: 'center' });
         }
 
         hideSymCatPopup() {
             const pop = document.getElementById('symCatPopup');
             if (pop) pop.remove();
+        }
+
+        /** 可显示的分类（「更多」不进列表；定制页要有内容）。 */
+        symbolCatList() {
+            return SYMBOL_CATEGORIES.filter(c => c.id !== 'more' && !(c.id === 'custom' && !this.hasCustomRows()));
+        }
+
+        symCatLabel(category) {
+            return t(category.label) + (VARIANT_TABLES[category.id]
+                ? '·' + (this.variantNow(category.id) === 'zh' ? '中' : 'En') : '');
+        }
+
+        /** 选分类：已在该页再点一次，中/En 双表页换另一张表；否则跳转。 */
+        pickSymbolCat(id) {
+            if (VARIANT_TABLES[id] && this.symbolCat === id) {
+                this.tableVariants[id] = this.variantNow(id) === 'zh' ? 'en' : 'zh';
+                this.renderSymbols();
+                return;
+            }
+            this.jumpToSymbolCat(id);
+        }
+
+        /** 常用/更多以外的页：左侧竖排分类列 + 底部「返回」（回常用）。 */
+        renderSymVTabs() {
             const layer = document.getElementById('symbolLayer');
-            if (layer) layer.classList.remove('cat-open');
+            let col = document.getElementById('symVTabs');
+            const show = this.symbolCat !== 'common' && this.symbolCat !== 'more';
+            if (layer) layer.classList.toggle('vtabs', show);
+            if (!show) { if (col) col.remove(); return; }
+            if (!col) {
+                col = document.createElement('div');
+                col.id = 'symVTabs';
+                layer.append(col);
+            }
+            const prev = col.querySelector('.sym-vt-list');
+            const keep = prev ? prev.scrollTop : null;
+            col.replaceChildren();
+            const list = document.createElement('div');
+            list.className = 'sym-vt-list';
+            this.symbolCatList().forEach(category => {
+                const b = document.createElement('button');
+                b.className = 'sym-cat' + (category.id === this.symbolCat ? ' active' : '');
+                b.textContent = this.symCatLabel(category);
+                b.addEventListener('click', () => this.pickSymbolCat(category.id));
+                list.append(b);
+            });
+            const back = document.createElement('button');
+            back.className = 'sym-cat sym-vt-back';
+            back.textContent = t('返回');
+            back.addEventListener('click', () => this.jumpToSymbolCat('common'));
+            col.append(list, back);
+            if (keep !== null) list.scrollTop = keep;
+            else {
+                const active = list.querySelector('.active');
+                if (active && active.scrollIntoView) active.scrollIntoView({ block: 'center' });
+            }
         }
 
         /** 常用(En)/更多页用 Gboard 式底行（< 1234 空格 >），其余页保留分类栏。 */
@@ -6938,8 +6977,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const bar = document.getElementById('symCatBar');
             if (!bar) return;
             const more = this.symbolCat === 'more';
-            const gb = more || this.symbolCat === 'common';
-            bar.classList.toggle('gboard', gb);
+            bar.classList.add('gboard');
+            this.renderSymVTabs();
             const zh = !more && this.variantNow('common') === 'zh';
             const left = document.getElementById('symGbLeft');
             const right = document.getElementById('symGbRight');
