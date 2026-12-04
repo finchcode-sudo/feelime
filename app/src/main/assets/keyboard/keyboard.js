@@ -1229,6 +1229,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 ['±', '×', '÷', '≠', '≈', '≤', '≥', '∞', '√', '°'],
                 ['∑', '∫', '∏', '∈', '∉', '⊂', '⊃', '∪', '∩', '∅'],
                 ['′', '″', '‰', '⊕', '⊗', '⊙', '∵', '∴', '⊥'],
+                // 数学/化学常用希腊字母（上下滑动查看，常用小写在前）。
+                ['α', 'β', 'γ', 'δ', 'ε', 'ζ', 'η', 'θ', 'ι', 'κ'],
+                ['λ', 'μ', 'ν', 'ξ', 'π', 'ρ', 'σ', 'τ', 'υ', 'φ'],
+                ['χ', 'ψ', 'ω', 'ς', 'ϕ', 'ϑ', 'ϵ', 'ϖ'],
+                ['Γ', 'Δ', 'Θ', 'Λ', 'Ξ', 'Π', 'Σ', 'Φ', 'Ψ', 'Ω'],
             ],
         },
         // 化学/物理：反应箭头、单位、量子化学算符与狄拉克括号。29 格满编。
@@ -1238,6 +1243,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 ['⇌', '⇄', '⟶', '⇒', '⇔', '℃', 'Å', '‡', '∥', '∠'],
                 ['ħ', '∇', '∂', '∝', '⟨', '⟩', '∮', '≪', '≫', '⊖'],
                 ['±', '°', '‰', '⊕', '⁺', '⁻', '·', '∆', '≈'],
+                // 数学/化学常用希腊字母（上下滑动查看，常用小写在前）。
+                ['α', 'β', 'γ', 'δ', 'ε', 'ζ', 'η', 'θ', 'ι', 'κ'],
+                ['λ', 'μ', 'ν', 'ξ', 'π', 'ρ', 'σ', 'τ', 'υ', 'φ'],
+                ['χ', 'ψ', 'ω', 'ς', 'ϕ', 'ϑ', 'ϵ', 'ϖ'],
+                ['Γ', 'Δ', 'Θ', 'Λ', 'Ξ', 'Π', 'Σ', 'Φ', 'Ψ', 'Ω'],
             ],
         },
         // 上下标：2³、H₂O 这类次方/下标用的 Unicode 上标/下标数字与运算符。
@@ -7129,6 +7139,41 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     () => this.backspaceAction(),
                     'kb-special', 'repeat'));
                 wrap.append(lastRow);
+                grid.append(wrap);
+                return;
+            }
+            if (this.symbolCat !== 'common' && this.symbolCat !== 'more') {
+                // 其余分类：5 列等距、上下滑动，一屏 3 行；退格固定在右侧一列。
+                // 方向页的 ⇥ 上屏真正的制表符（不进最近）。
+                const cells = this.symbolCat === 'arrows'
+                    ? [...'←↑→↓↔↕↖↗↘↙'].map(g => ({ glyph: g })).concat([{ glyph: '⇥', text: '\t' }])
+                    : this.symbolCategoryValues()
+                        .filter(v => v !== '' && v !== SYM_MORE && v !== SYM_BACK)
+                        .map(v => ({ glyph: v }));
+                const wrap = document.createElement('div');
+                wrap.className = 'sym-scroll';
+                const box = document.createElement('div');
+                box.className = 'sym-scroll-rows';
+                for (let i = 0; i < cells.length; i += 5) {
+                    const row = this.row();
+                    const chunk = cells.slice(i, i + 5);
+                    chunk.forEach(({ glyph, text }) => {
+                        row.append(this.functionKey(glyph, () => {
+                            this.sendSymbol(text || glyph);
+                            if (!text) this.remember(glyph);
+                            if (this.symbolCat === 'recent') this.renderSymbols();
+                        }, glyph.length > 1 ? 'sym-multi' : 'sym-single'));
+                    });
+                    for (let k = chunk.length; k < 5; k++) {
+                        const blank = document.createElement('span');
+                        blank.className = 'sym-blank';
+                        row.append(blank);
+                    }
+                    box.append(row);
+                }
+                const bs = this.specialKey('backspace', ICONS.backspace,
+                    () => this.backspaceAction(), 'kb-special sym-scroll-bs', 'repeat');
+                wrap.append(box, bs);
                 grid.append(wrap);
                 return;
             }

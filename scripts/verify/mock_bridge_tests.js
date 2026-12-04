@@ -2326,12 +2326,11 @@ test('quote tab toggles zh/en; en side supplies ascii brackets', {since: '3.28.0
     world.tap(quoteTab());
     equal(quoteTab().querySelector('.cat-sub').textContent, 'En',
         'quote defaults to the en table, following the mode (issue #48)');
-    equal([...world.$('symGrid').children[0].children].map(k => k.textContent).join(''),
-        '[]{}()<>\'"', 'en quote rows lead with ascii brackets');
+    const firstRow = () => [...world.$('symGrid').querySelector('.kb-row').children].map(k => k.textContent).join('');
+    equal(firstRow(), '[]{}(', 'en quote page leads with ascii brackets (5 per row)');
     world.tap(quoteTab());
     equal(quoteTab().querySelector('.cat-sub').textContent, '中', 'badge flips');
-    equal([...world.$('symGrid').children[0].children].map(k => k.textContent).join(''),
-        '“”‘’„‟«»‹›', 'zh quote rows');
+    equal(firstRow(), '“”‘’„', 'zh quote page');
     // Flip back to en before committing from it (the literal-commit probe
     // needs the ascii bracket cell on screen).
     world.tap(quoteTab());
@@ -2435,9 +2434,19 @@ test('symbol category strip lists all batches with stable keys', {since: '3.28.0
     world.tap(cats.find(c => c.dataset.symCat === 'chem'));
     assert(keyText().includes('⇌') && keyText().includes('ħ') && keyText().includes('∇'),
         'chem category carries reversible arrow, h-bar and nabla');
-    // The backspace key occupies the last cell of row 3 in every category.
-    equal(world.$('symGrid').children[2].children[9].dataset.role, 'backspace',
-        'row 3 ends with backspace');
+    // 化学/数学是上下滑动的 10 列网格，退格固定在右侧一列；希腊字母也在页内。
+    assert(keyText().includes('λ') && keyText().includes('Δ') && keyText().includes('Ω'),
+        'chem scroll page carries the greek letters');
+    assert(world.$('symGrid').querySelector('.sym-scroll [data-role="backspace"]'),
+        'scroll page keeps a fixed backspace column');
+    world.tap(cats.find(c => c.dataset.symCat === 'math'));
+    assert(keyText().includes('∑') && keyText().includes('π') && keyText().includes('θ'),
+        'math scroll page carries the greek letters');
+    // 其余分类也是 5 列上下滑动，退格固定在右侧。
+    world.tap(cats.find(c => c.dataset.symCat === 'money'));
+    equal(world.$('symGrid').querySelector('.kb-row').children.length, 5, '5 cells per row');
+    assert(world.$('symGrid').querySelector('.sym-scroll [data-role="backspace"]'),
+        'backspace column stays fixed');
 });
 
 test('英文常用 =\\< 进「更多」页，?123 回常用', () => {
@@ -2467,7 +2476,7 @@ test('every 123 entry resets to the 常用 category', () => {
     world.tap([...world.document.querySelectorAll('[data-sym-cat]')].find(
         el => el.dataset.symCat === 'money',
     ));
-    equal(world.$('symGrid').children[0].children[0].textContent, '$', 'money category active');
+    equal(world.$('symGrid').querySelector('.kb-key').textContent, '$', 'money category active');
     // Back to letters, then 123 again must land on 常用.
     const abc = [...world.document.querySelectorAll('[data-action="letters"]')][0];
     world.tap(abc);
@@ -2488,16 +2497,16 @@ test('recent fills full even rows, remembers order, keeps backspace', () => {
         el => el.dataset.symCat === 'recent',
     );
     world.tap(recent);
-    const rows = world.$('symGrid').children;
-    equal(rows.length, 3, 'three full rows (spacing fix)');
+    const rows = [...world.$('symGrid').querySelectorAll('.kb-row')];
+    assert(rows.length >= 3, 'filled up to at least three rows (spacing fix)');
     equal(
         [...rows[0].children].map(k => k.textContent).slice(0, 2).join(''),
         '。，',
         'most recent first, then padded from 中文 set',
     );
-    assert(rows[0].children.length === 10, 'every row is a full 10 cells');
-    const lastCell = rows[2].children[9];
-    equal(lastCell.dataset.role, 'backspace', 'row 3 ends with backspace');
+    assert(rows.every(r => r.children.length === 5), 'every row is a full 5 cells');
+    const lastCell = world.$('symGrid').querySelector('.sym-scroll [data-role="backspace"]');
+    assert(lastCell, 'backspace column present');
     world.tap(lastCell);
     equal(world.native.of('backspace').length, 1, 'symbol-grid backspace works');
 });
