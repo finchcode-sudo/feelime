@@ -2206,6 +2206,14 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             }
             // Symbol layer row 4 : the enter key lives there too.
             document.getElementById('symEnterKey').addEventListener('click', () => this.call(() => Native.enter(this.token)));
+            // Gboard 式底行：< > 移光标，1234 进数字页，空格键发空格。
+            const gbCursor = (id, dir) => document.getElementById(id).addEventListener('click', () => this.call(() => {
+                if (typeof Native.editorCursor === 'function') Native.editorCursor(dir, this.token);
+            }));
+            gbCursor('symGbLeft', 'left');
+            gbCursor('symGbRight', 'right');
+            document.getElementById('symGbNum').addEventListener('click', () => this.jumpToSymbolCat('num'));
+            document.getElementById('symGbSpace').addEventListener('click', () => this.call(() => Native.space(this.token)));
             this.setupToolbarEditor && this.setupToolbarEditor();
             // 单手模式侧边条（issue #15）：光标四向发 DPAD 键事件（与物理
             // 方向键同通道，终端 cursor 语义兼容），全选/复制/剪切/粘贴走
@@ -6864,7 +6872,17 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             return values;
         }
 
+        /** 常用(En)/更多页用 Gboard 式底行（< 1234 空格 >），其余页保留分类栏。 */
+        updateSymBar() {
+            const bar = document.getElementById('symCatBar');
+            if (!bar) return;
+            const gb = this.symbolCat === 'more' ||
+                (this.symbolCat === 'common' && this.variantNow('common') === 'en');
+            bar.classList.toggle('gboard', gb);
+        }
+
         renderSymbols() {
+            this.updateSymBar();
             // #39-12：定制 tab 的渲染（三行横滚条 + 右列删除），从旧版
             // 迁回——工具栏按钮直达此 tab，与数字/表情面板同模式。
             if (this.symbolCat === 'custom') {

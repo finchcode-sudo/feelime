@@ -826,6 +826,12 @@ body.flick-swap .kb-key.zh-punct .kb-alt { top: auto; bottom: 12%; }
 #symCatBar { display: flex; gap: 5px; margin-top: 5px; }
 #symCatBar [data-action="letters"] { flex: 1.35; font-size: 13px; }
 #symEnterKey { flex: 1.35; font-size: 13px; }
+.sym-gb { display: none; }
+#symCatBar.gboard #symCats { display: none; }
+#symCatBar.gboard .sym-gb { display: flex; align-items: center; justify-content: center; font-size: 14px; }
+#symCatBar.gboard #symGbLeft, #symCatBar.gboard #symGbRight { flex: 1; }
+#symCatBar.gboard #symGbNum { flex: 1.3; font-size: 13px; }
+#symCatBar.gboard #symGbSpace { flex: 2.6; font-size: 13px; color: var(--text); }
 #symCats {
     flex: 4.8;
     display: flex;
