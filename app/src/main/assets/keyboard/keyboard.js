@@ -6943,9 +6943,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             if (pop) pop.remove();
         }
 
-        /** 可显示的分类（「更多」不进列表；定制页要有内容）。 */
+        /** 可显示的分类：常用/引号/更多不进列表（常用页本身就是入口页，引号随它用）；定制页要有内容。 */
         symbolCatList() {
-            return SYMBOL_CATEGORIES.filter(c => c.id !== 'more' && !(c.id === 'custom' && !this.hasCustomRows()));
+            return SYMBOL_CATEGORIES.filter(c => !['common', 'quote', 'more'].includes(c.id) &&
+                !(c.id === 'custom' && !this.hasCustomRows()));
         }
 
         symCatLabel(category) {
@@ -6990,7 +6991,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const back = document.createElement('button');
             back.className = 'sym-cat sym-vt-back';
             back.textContent = t('返回');
-            back.addEventListener('click', () => this.jumpToSymbolCat('common'));
+            back.addEventListener('click', () => {
+                // 回常用页按输入语言取中/英表（不覆盖成 En），否则中文输入下再也进不了 ，。 那页。
+                delete this.tableVariants.common;
+                this.jumpToSymbolCat('common');
+                delete this.tableVariants.common;
+                this.renderSymbols();
+            });
             col.append(list, back);
             if (keep !== null) list.scrollTop = keep;
             else {
