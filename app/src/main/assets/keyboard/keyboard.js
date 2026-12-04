@@ -1387,6 +1387,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
     // setTransientKeyboardHeight 走原生内存 override，不写 pref；退出
     // 表情/收起重唤即还原到用户保存的高度。上限由原生钳制。
     const EMOJI_HEIGHT_BOOST = 1.55;
+    // 符号滚动页（常用/更多除外）临时增高：一屏 4 行，看到的符号更多。
+    const SYM_SCROLL_HEIGHT_BOOST = 1.3;
     // 表情分类条用键盘自己画的线条图标（不是系统彩色表情）；文字仍在
     // aria-label 与小标题里。24×24 网格、描边 1.8、圆角端点，随主题着色。
     const FILL = { fill: 'currentColor', stroke: 'none' };
@@ -5841,6 +5843,22 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             ).hidden = false;
             this.hideEmojiTip();
             this.syncEmojiBoost();
+            this.syncSymBoost();
+        }
+
+        /** 符号滚动页（非常用/更多）竖屏时临时调高键盘；离开即还原（传 0，
+         * 原生重读保存值）。只在「应增高」翻转时发一次桥，与 syncEmojiBoost 同模式。 */
+        syncSymBoost() {
+            const layer = document.getElementById('symbolLayer');
+            const want = !!(layer && !layer.hidden && !this.landscape &&
+                this.symbolCat !== 'common' && this.symbolCat !== 'more');
+            if (want === !!this._symBoosted) return;
+            if (typeof Native.setTransientKeyboardHeight !== 'function') return;
+            this._symBoosted = want;
+            const value = want
+                ? Math.round(this.currentContentHeight() * SYM_SCROLL_HEIGHT_BOOST)
+                : 0;
+            this.call(() => Native.setTransientKeyboardHeight(value, this.token));
         }
 
         /** 表情子视图显示时临时调高键盘，离开（回字母/符号层、切回数字
@@ -6984,6 +7002,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         /** 常用(En)/更多页用 Gboard 式底行（< 1234 空格 >），其余页保留分类栏。 */
         updateSymBar() {
             this.hideSymCatPopup();
+            this.syncSymBoost();
             const bar = document.getElementById('symCatBar');
             if (!bar) return;
             const more = this.symbolCat === 'more';
