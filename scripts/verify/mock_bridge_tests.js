@@ -2405,12 +2405,12 @@ test('symbol category strip lists all batches with stable keys', {since: '3.28.0
     const cats = [...world.document.querySelectorAll('[data-sym-cat]')];
     equal(
         cats.map(c => c.dataset.symCat).join(','),
-        'common,recent,quote,more,money,math,chem,script,special,arrows,num,greek,greekU',
+        'common,recent,quote,money,math,chem,script,special,arrows,num,greek,greekU',
         'category keys frozen',
     );
     equal(
         cats.map(c => c.textContent).join(','),
-        '常用En,最近,引号En,更多,货币,数学,化学,上下标,特殊,方向,序号,希腊,希腊大写',
+        '常用En,最近,引号En,货币,数学,化学,上下标,特殊,方向,序号,希腊,希腊大写',
         'labels aligned with the category list (paired tables carry 中/En badges)',
     );
     // Japanese kana and Greek are newer symbol-layer additions.

@@ -1206,7 +1206,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // 中/En paired like 常用 - rows come from VARIANT_TABLES.
             rows: null,
         },
-        // 更多：=\< 的落点。键位照 Gboard 符号二页；<、> 仍在「引号」页。
+        // 更多：=\< 的落点（分类栏里不显示这个标签，见 renderSymbolCats）。键位照 Gboard 符号二页；<、> 仍在「引号」页。
         {
             id: 'more', label: '更多',
             rows: [
@@ -6147,6 +6147,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 // with at least one key (#65: `[]`/`[[],[],[]]` are legal
                 // but empty — see hasCustomRows).
                 if (category.id === 'custom' && !this.hasCustomRows()) return;
+                // 「更多」不进分类栏：入口只有常用页的 =\<（回来用 ?123）。
+                if (category.id === 'more') return;
                 const button = document.createElement('button');
                 button.className = 'sym-cat' + (category.id === this.symbolCat ? ' active' : '');
                 button.textContent = t(category.label);
