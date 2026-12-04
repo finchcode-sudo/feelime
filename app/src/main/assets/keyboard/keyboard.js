@@ -2206,12 +2206,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             }
             // Symbol layer row 4 : the enter key lives there too.
             document.getElementById('symEnterKey').addEventListener('click', () => this.call(() => Native.enter(this.token)));
-            // Gboard 式底行：< > 移光标，1234 进数字页，空格键发空格。
-            const gbCursor = (id, dir) => document.getElementById(id).addEventListener('click', () => this.call(() => {
-                if (typeof Native.editorCursor === 'function') Native.editorCursor(dir, this.token);
-            }));
-            gbCursor('symGbLeft', 'left');
-            gbCursor('symGbRight', 'right');
+            // Gboard 式底行：常用页是 , .；更多页是 < >（见 updateSymBar）；12/34 进数字页，空格键发空格。
+            ['symGbLeft', 'symGbRight'].forEach(id => {
+                const key = document.getElementById(id);
+                key.addEventListener('click', () => this.call(() => Native.commitText(key.textContent, this.token)));
+            });
             document.getElementById('symGbNum').addEventListener('click', () => this.jumpToSymbolCat('num'));
             document.getElementById('symGbSpace').addEventListener('click', () => this.call(() => Native.space(this.token)));
             this.setupToolbarEditor && this.setupToolbarEditor();
@@ -6879,6 +6878,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const gb = this.symbolCat === 'more' ||
                 (this.symbolCat === 'common' && this.variantNow('common') === 'en');
             bar.classList.toggle('gboard', gb);
+            const more = this.symbolCat === 'more';
+            const left = document.getElementById('symGbLeft');
+            const right = document.getElementById('symGbRight');
+            if (left) left.textContent = more ? '<' : ',';
+            if (right) right.textContent = more ? '>' : '.';
         }
 
         renderSymbols() {
