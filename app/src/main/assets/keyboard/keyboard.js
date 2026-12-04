@@ -2212,7 +2212,22 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 key.addEventListener('click', () => this.call(() => Native.commitText(key.textContent, this.token)));
             });
             document.getElementById('symGbNum').addEventListener('click', () => this.jumpToSymbolCat('num'));
-            document.getElementById('symGbSpace').addEventListener('click', () => this.call(() => Native.space(this.token)));
+            // 长按 English 空格键：弹出分类入口（这两页没有分类栏），点选跳转；短按发空格。
+            const gbSpace = document.getElementById('symGbSpace');
+            let gbTimer = null;
+            let gbLong = false;
+            gbSpace.addEventListener('pointerdown', () => {
+                gbLong = false;
+                clearTimeout(gbTimer);
+                gbTimer = setTimeout(() => { gbLong = true; this.showSymCatPopup(); }, 380);
+            });
+            ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev =>
+                gbSpace.addEventListener(ev, () => clearTimeout(gbTimer)));
+            gbSpace.addEventListener('contextmenu', e => e.preventDefault());
+            gbSpace.addEventListener('click', () => {
+                if (gbLong) { gbLong = false; return; }
+                this.call(() => Native.space(this.token));
+            });
             this.setupToolbarEditor && this.setupToolbarEditor();
             // 单手模式侧边条（issue #15）：光标四向发 DPAD 键事件（与物理
             // 方向键同通道，终端 cursor 语义兼容），全选/复制/剪切/粘贴走
@@ -6871,8 +6886,40 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             return values;
         }
 
+        /** 长按 English 键弹出的分类入口：点分类跳转，点空白处关闭。 */
+        showSymCatPopup() {
+            const layer = document.getElementById('symbolLayer');
+            if (!layer) return;
+            this.hideSymCatPopup();
+            const pop = document.createElement('div');
+            pop.id = 'symCatPopup';
+            pop.addEventListener('click', e => { if (e.target === pop) this.hideSymCatPopup(); });
+            const box = document.createElement('div');
+            box.className = 'sym-pop-box';
+            SYMBOL_CATEGORIES.forEach(category => {
+                if (category.id === 'custom' && !this.hasCustomRows()) return;
+                if (category.id === 'more') return;
+                const b = document.createElement('button');
+                b.className = 'sym-cat' + (category.id === this.symbolCat ? ' active' : '');
+                b.textContent = t(category.label);
+                b.addEventListener('click', () => {
+                    this.hideSymCatPopup();
+                    this.jumpToSymbolCat(category.id);
+                });
+                box.append(b);
+            });
+            pop.append(box);
+            layer.append(pop);
+        }
+
+        hideSymCatPopup() {
+            const pop = document.getElementById('symCatPopup');
+            if (pop) pop.remove();
+        }
+
         /** 常用(En)/更多页用 Gboard 式底行（< 1234 空格 >），其余页保留分类栏。 */
         updateSymBar() {
+            this.hideSymCatPopup();
             const bar = document.getElementById('symCatBar');
             if (!bar) return;
             const gb = this.symbolCat === 'more' ||

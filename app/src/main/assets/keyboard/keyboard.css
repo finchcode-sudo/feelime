@@ -827,6 +827,14 @@ body.flick-swap .kb-key.zh-punct .kb-alt { top: auto; bottom: 12%; }
 #symCatBar [data-action="letters"] { flex: 1.35; font-size: 13px; }
 #symEnterKey { flex: 1.35; font-size: 13px; }
 .sym-gb { display: none; }
+#symbolLayer { position: relative; }
+#symCatPopup { position: absolute; inset: 0; z-index: 20; display: flex; align-items: flex-end; background: rgba(0,0,0,.18); }
+#symCatPopup .sym-pop-box {
+    width: 100%; box-sizing: border-box; padding: 8px; margin-bottom: calc(var(--kb-row-h, 44px) + 10px);
+    display: flex; flex-wrap: wrap; gap: 6px; border-radius: 14px; background: var(--bg, #fff);
+    box-shadow: 0 2px 12px rgba(0,0,0,.25);
+}
+#symCatPopup .sym-cat { flex: 1 0 auto; }
 #symCatBar.gboard #symCats { display: none; }
 #symCatBar.gboard .sym-gb { display: flex; align-items: center; justify-content: center; font-size: 14px; }
 #symCatBar.gboard #symGbLeft, #symCatBar.gboard #symGbRight { flex: 0.85; font-size: 18px; }
