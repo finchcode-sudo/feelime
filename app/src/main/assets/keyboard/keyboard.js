@@ -7096,6 +7096,46 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
 
             const grid = document.getElementById('symGrid');
             grid.replaceChildren();
+            if (this.symbolCat !== 'common' && this.symbolCat !== 'more') {
+                // 其余分类：5 列等距、上下滑动，一屏 3 行；退格固定在右侧一列。
+                // 方向页的 ⇥ 上屏真正的制表符（不进最近）。
+                const cells = this.symbolCat === 'arrows'
+                    ? [...'←↑→↓↔↕↖↗↘↙'].map(g => ({ glyph: g })).concat([{ glyph: '⇥', text: '\t' }])
+                    : this.symbolCategoryValues()
+                        .filter(v => v !== '' && v !== SYM_MORE && v !== SYM_BACK)
+                        .map(v => ({ glyph: v }));
+                const wrap = document.createElement('div');
+                wrap.className = 'sym-scroll';
+                const box = document.createElement('div');
+                box.className = 'sym-scroll-rows';
+                for (let i = 0; i < cells.length; i += 5) {
+                    const row = this.row();
+                    const chunk = cells.slice(i, i + 5);
+                    chunk.forEach(({ glyph, text }) => {
+                        // 不走 bindTouch：它在 touchstart 里 preventDefault，会吃掉上下滑动。
+                        const key = document.createElement('button');
+                        key.className = 'kb-key ' + (glyph.length > 1 ? 'sym-multi' : 'sym-single');
+                        key.textContent = glyph;
+                        key.addEventListener('click', () => {
+                            this.sendSymbol(text || glyph);
+                            if (!text) this.remember(glyph);
+                            if (this.symbolCat === 'recent') this.renderSymbols();
+                        });
+                        row.append(key);
+                    });
+                    for (let k = chunk.length; k < 5; k++) {
+                        const blank = document.createElement('span');
+                        blank.className = 'sym-blank';
+                        row.append(blank);
+                    }
+                    box.append(row);
+                }
+                const bs = this.specialKey('backspace', ICONS.backspace,
+                    () => this.backspaceAction(), 'kb-special sym-scroll-bs', 'repeat');
+                wrap.append(box, bs);
+                grid.append(wrap);
+                return;
+            }
             if (this.symbolCat === 'arrows') {
                 // The 方向 category commits directional TEXT (design §2.4):
                 // the glyphs land literally and ⇥ commits a real tab
@@ -7139,41 +7179,6 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     () => this.backspaceAction(),
                     'kb-special', 'repeat'));
                 wrap.append(lastRow);
-                grid.append(wrap);
-                return;
-            }
-            if (this.symbolCat !== 'common' && this.symbolCat !== 'more') {
-                // 其余分类：5 列等距、上下滑动，一屏 3 行；退格固定在右侧一列。
-                // 方向页的 ⇥ 上屏真正的制表符（不进最近）。
-                const cells = this.symbolCat === 'arrows'
-                    ? [...'←↑→↓↔↕↖↗↘↙'].map(g => ({ glyph: g })).concat([{ glyph: '⇥', text: '\t' }])
-                    : this.symbolCategoryValues()
-                        .filter(v => v !== '' && v !== SYM_MORE && v !== SYM_BACK)
-                        .map(v => ({ glyph: v }));
-                const wrap = document.createElement('div');
-                wrap.className = 'sym-scroll';
-                const box = document.createElement('div');
-                box.className = 'sym-scroll-rows';
-                for (let i = 0; i < cells.length; i += 5) {
-                    const row = this.row();
-                    const chunk = cells.slice(i, i + 5);
-                    chunk.forEach(({ glyph, text }) => {
-                        row.append(this.functionKey(glyph, () => {
-                            this.sendSymbol(text || glyph);
-                            if (!text) this.remember(glyph);
-                            if (this.symbolCat === 'recent') this.renderSymbols();
-                        }, glyph.length > 1 ? 'sym-multi' : 'sym-single'));
-                    });
-                    for (let k = chunk.length; k < 5; k++) {
-                        const blank = document.createElement('span');
-                        blank.className = 'sym-blank';
-                        row.append(blank);
-                    }
-                    box.append(row);
-                }
-                const bs = this.specialKey('backspace', ICONS.backspace,
-                    () => this.backspaceAction(), 'kb-special sym-scroll-bs', 'repeat');
-                wrap.append(box, bs);
                 grid.append(wrap);
                 return;
             }
