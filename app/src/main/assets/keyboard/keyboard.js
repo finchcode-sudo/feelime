@@ -2211,7 +2211,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 const key = document.getElementById(id);
                 key.addEventListener('click', () => this.call(() => Native.commitText(key.textContent, this.token)));
             });
-            document.getElementById('symGbNum').addEventListener('click', () => this.jumpToSymbolCat('num'));
+            document.getElementById('symGbNum').addEventListener('click', () => this.showNumpad());
             // 长按 English 空格键：弹出分类入口（这两页没有分类栏），点选跳转；短按发空格。
             const gbSpace = document.getElementById('symGbSpace');
             let gbTimer = null;
