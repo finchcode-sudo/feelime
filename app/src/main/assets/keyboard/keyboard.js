@@ -6891,11 +6891,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const layer = document.getElementById('symbolLayer');
             if (!layer) return;
             this.hideSymCatPopup();
+            // 左侧竖排分类列（可滚动）+ 底部「返回」；右侧仍是当前符号页。
             const pop = document.createElement('div');
             pop.id = 'symCatPopup';
-            pop.addEventListener('click', e => { if (e.target === pop) this.hideSymCatPopup(); });
-            const box = document.createElement('div');
-            box.className = 'sym-pop-box';
+            const list = document.createElement('div');
+            list.className = 'sym-pop-list';
             SYMBOL_CATEGORIES.forEach(category => {
                 if (category.id === 'custom' && !this.hasCustomRows()) return;
                 if (category.id === 'more') return;
@@ -6904,8 +6904,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 b.textContent = t(category.label) + (VARIANT_TABLES[category.id]
                     ? '·' + (this.variantNow(category.id) === 'zh' ? '中' : 'En') : '');
                 b.addEventListener('click', () => {
-                    this.hideSymCatPopup();
-                    // 已在该页再点一次：中/En 双表页切换另一张表（与分类栏二次点按一致）。
+                    // 已在该页再点一次：中/En 双表页切换另一张表。
                     if (VARIANT_TABLES[category.id] && this.symbolCat === category.id) {
                         this.tableVariants[category.id] = this.variantNow(category.id) === 'zh' ? 'en' : 'zh';
                         this.renderSymbols();
@@ -6913,15 +6912,24 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     }
                     this.jumpToSymbolCat(category.id);
                 });
-                box.append(b);
+                list.append(b);
             });
-            pop.append(box);
+            const back = document.createElement('button');
+            back.className = 'sym-cat sym-pop-back';
+            back.textContent = t('返回');
+            back.addEventListener('click', () => this.hideSymCatPopup());
+            pop.append(list, back);
+            layer.classList.add('cat-open');
             layer.append(pop);
+            const active = list.querySelector('.active');
+            if (active && active.scrollIntoView) active.scrollIntoView({ block: 'center' });
         }
 
         hideSymCatPopup() {
             const pop = document.getElementById('symCatPopup');
             if (pop) pop.remove();
+            const layer = document.getElementById('symbolLayer');
+            if (layer) layer.classList.remove('cat-open');
         }
 
         /** 常用(En)/更多页用 Gboard 式底行（< 1234 空格 >），其余页保留分类栏。 */
