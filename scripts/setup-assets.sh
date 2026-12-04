@@ -52,7 +52,7 @@ download_and_verify() {
     local url="$1" output="$2" expected="$3"
     if [[ ! -f "$output" ]] || ! echo "$expected  $output" | sha256sum --check --status; then
         echo "Downloading $(basename "$output")..."
-        curl -fL --retry 3 --continue-at - --output "$output" "$url"
+        curl -fL --retry 5 --retry-all-errors --retry-delay 3 --continue-at - --output "$output" "$url"
     fi
     echo "$expected  $output" | sha256sum --check
 }
@@ -88,8 +88,12 @@ rm -f "$PUNCT_ASSET_DIR/bpe.vocab"
 
 # 手写模型：目录缺失/文件不完整才下载（本地已有同 sha 文件则零流量）。
 if ! echo "$INK_SHA256  $INK_ASSET_DIR/model.onnx" | sha256sum --check --status; then
-    download_and_verify "$INK_URL" "$CACHE_DIR/melnyk-net-int8.onnx" "$INK_SHA256"
-    install -m 0644 "$CACHE_DIR/melnyk-net-int8.onnx" "$INK_ASSET_DIR/model.onnx"
+    if download_and_verify "$INK_URL" "$CACHE_DIR/melnyk-net-int8.onnx" "$INK_SHA256"; then
+        install -m 0644 "$CACHE_DIR/melnyk-net-int8.onnx" "$INK_ASSET_DIR/model.onnx"
+    else
+        echo "WARNING: melnyk-net-int8 下载失败，跳过" >&2
+        rm -f "$CACHE_DIR/melnyk-net-int8.onnx"
+    fi
 fi
 
 # 笔画序列手写模型 ochwpro（MIT，ModelScope bikeand/ochwpro；CyIME 的 GitHub release 镜像）：
