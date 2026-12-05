@@ -1285,3 +1285,99 @@ select.ck-row2-ctl { flex: 1; padding: 8px 30px 8px 10px;
 .dict-slot .slot-label small { color: var(--muted, #888); }
 .dict-slot .slot-del { flex: none; border: 0; background: none; color: #dc2626;
     font-size: 13px; padding: 6px 10px; cursor: pointer; }
+
+/* ======================================================================
+ * 清风输入法式外观（用户 2026-12-05 点名）。清风安卓版整套 UI 来自 miuix
+ * （Compose，小米 HyperOS 风格）；下面的数值取自 miuix 源码默认值
+ * （Colors.kt / Card.kt / SmallTitle.kt / Component.kt / TextStyles.kt）：
+ *   浅色：页面底 #F7F7F7、卡片 #FFFFFF、分组小标题 #8C93B0、摘要 60% 黑、分隔线 #E0E0E0
+ *   深色：页面底 #000000、卡片 #242424、分组小标题 #787E96、摘要 50% 白、分隔线 #393939
+ *   卡片圆角 16、页边距 12、行最小高 56、标题 17/中等字重、摘要 14、大标题 32。
+ * 只覆盖样式，不动结构与逻辑。
+ * ====================================================================== */
+:root, html.theme-dark {
+    --bg: #000000; --card-bg: #242424; --line: #393939; --pressed: #303030;
+    --section-label: #787e96; --card-sub: #ffffff80; --card-text: #ffffff;
+}
+html.theme-light {
+    --bg: #f7f7f7; --card-bg: #ffffff; --line: #e0e0e0; --pressed: #ececec;
+    --section-label: #8c93b0; --card-sub: #00000099; --card-text: #000000;
+}
+@media (prefers-color-scheme: light) {
+    html:not(.theme-light):not(.theme-dark) {
+        --bg: #f7f7f7; --card-bg: #ffffff; --line: #e0e0e0; --pressed: #ececec;
+        --section-label: #8c93b0; --card-sub: #00000099; --card-text: #000000;
+    }
+}
+
+body {
+    padding-left: calc(12px + max(env(safe-area-inset-left), var(--app-inset-left, 0px)));
+    padding-right: calc(12px + max(env(safe-area-inset-right), var(--app-inset-right, 0px)));
+}
+
+/* 卡片：无描边无阴影，圆角 16；分组小标题悬在卡片上方（miuix SmallTitle） */
+.card {
+    position: relative;
+    border: 0;
+    box-shadow: none;
+    border-radius: 16px;
+    padding: 16px;
+    margin: 0 0 12px;
+}
+.card:has(> .section-heading:first-child) { margin-top: 36px; }
+.card > .section-heading:first-child {
+    position: absolute;
+    top: -30px;
+    left: 16px;
+    margin: 0;
+}
+.section-heading h2 {
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--section-label);
+}
+.eyebrow { display: none; }
+
+/* 首页大标题（miuix title1 = 32） */
+.hero { padding-bottom: 6px; }
+.hero-mark { gap: 12px; }
+.hero-logo { width: 48px; height: 48px; border-radius: 12px; font-size: 22px; line-height: 48px; }
+.hero-logo img { border-radius: 12px; }
+.hero-titles h1 { font-size: 32px; line-height: 1.15; font-weight: 700; letter-spacing: 0; }
+.hero-tag { margin-top: 2px; font-size: 14px; letter-spacing: 0; color: var(--card-sub); }
+
+/* 搜索框：圆角 16 的白卡 */
+.search-box { padding: 6px 0 8px; }
+.search-field { border: 0; border-radius: 16px; background: var(--card-bg); box-shadow: none; min-height: 48px; }
+
+/* 子页头：大标题 + 返回 */
+.page-head { gap: 8px; padding-bottom: 10px; }
+.page-back { width: 44px; height: 44px; border: 0; border-radius: 50%; background: transparent; font-size: 28px; }
+.page-title { font-size: 32px; font-weight: 700; letter-spacing: 0; }
+
+/* 首页入口：图标 + 17 中等标题 + 14 灰摘要 + 箭头 */
+.entries { padding: 0; }
+.entry {
+    gap: 16px;
+    min-height: 56px;
+    padding: 14px 16px;
+    border-bottom: 0;
+    border-radius: 0;
+}
+.entry:first-child { border-radius: 16px 16px 0 0; }
+.entry:last-child { border-radius: 0 0 16px 16px; }
+.entry-icon { flex: 0 0 auto; display: inline-grid; place-items: center; width: 24px; height: 24px; color: var(--card-text); }
+.entry-label { gap: 2px; font-size: 17px; font-weight: 500; }
+.entry-label small { font-size: 14px; font-weight: 400; color: var(--card-sub); }
+.entry-chevron { color: var(--card-sub); font-size: 24px; font-weight: 300; }
+.entry:hover .entry-label { color: inherit; }
+
+/* 行：标题 17 中等 / 摘要 14 灰；分隔线用 miuix dividerLine */
+.row { min-height: 56px; padding-top: 12px; padding-bottom: 12px; }
+.row-label { font-size: 17px; font-weight: 500; }
+.row-label small { font-size: 14px; font-weight: 400; color: var(--card-sub); }
+.btn { border-radius: 12px; min-height: 40px; padding: 8px 16px; font-weight: 500; }
+.btn.small { min-height: 34px; border-radius: 10px; }
+.select { border-radius: 12px; min-height: 44px; }
+.hint { font-size: 14px; color: var(--card-sub); }
