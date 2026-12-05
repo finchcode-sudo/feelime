@@ -8511,16 +8511,21 @@ test('emoji view raises the keyboard transiently and restores on exit', {since: 
     const world = fresh({ mode: 't9' });
     const calls = () => world.native.of('setTransientKeyboardHeight');
     const persisted = world.native.of('setKeyboardHeight').length;
+    // 九宫格键面本身竖屏会临时拉高（T9_HEIGHT_BOOST）：先记基线。
+    const lastValue = () => calls()[calls().length - 1].args[0];
+    assert(calls().length >= 1 && lastValue() > 0, 't9 keyface raises the keyboard transiently');
     world.tap(world.document.querySelector('[data-role="symbols"]'));
-    equal(calls().length, 0, 'plain nine-pad does not raise the keyboard');
+    equal(lastValue(), 0, 'plain nine-pad does not raise the keyboard (t9 boost released)');
+    const beforeEmoji = calls().length;
     world.tap(world.document.querySelector('[data-role="emoji"]'));
     assert(world.document.querySelector('.emoji-area'), 'emoji view is showing');
-    equal(calls().length, 1, 'opening emoji raises once');
-    assert(calls()[0].args[0] > 0, 'raised to a positive height');
-    // 回字母层要还原为 0。
+    equal(calls().length, beforeEmoji + 1, 'opening emoji raises once');
+    assert(lastValue() > 0, 'raised to a positive height');
+    // 回字母层：表情先还原为 0，再由九宫格键面重新拉高。
     world.tap(world.document.querySelector('[data-role="numpad-back"]'));
-    equal(calls().length, 2, 'leaving emoji restores');
-    equal(calls()[1].args[0], 0, 'restore passes 0 (native rereads the saved height)');
+    const tail = calls().slice(beforeEmoji + 1).map(c => c.args[0]);
+    equal(tail[0], 0, 'restore passes 0 (native rereads the saved height)');
+    assert(tail[tail.length - 1] > 0, 'back on the t9 keyface it raises again');
     equal(world.native.of('setKeyboardHeight').length, persisted,
         'transient height never goes through the persisting bridge');
 });

@@ -1619,6 +1619,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
     const EMOJI_HEIGHT_BOOST = 1.55;
     // 符号滚动页（常用/更多除外）临时增高：一屏 4 行，看到的符号更多。
     const SYM_SCROLL_HEIGHT_BOOST = 1.3;
+    // 九宫格/笔画键面竖屏临时拉高（底边不动、顶边上移），键更高更瘦。
+    const T9_HEIGHT_BOOST = 1.16;
     // 表情分类条用键盘自己画的线条图标（不是系统彩色表情）；文字仍在
     // aria-label 与小标题里。24×24 网格、描边 1.8、圆角端点，随主题着色。
     const FILL = { fill: 'currentColor', stroke: 'none' };
@@ -3007,6 +3009,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         }
 
         renderLetters(layoutName) {
+            this._wantT9 = layoutName === 't9';
+            this.syncT9Boost();
             // 换键面 = 旧键面上的在途触摸会话全部作废（codex 复发分析
             // 4.4：replaceChildren 摘掉旧按键后其 end 可能永不到达，旧
             // 按压/长按计时器/浮层没有任何生命周期收口）。幂等：常规
@@ -6074,6 +6078,24 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             this.hideEmojiTip();
             this.syncEmojiBoost();
             this.syncSymBoost();
+            this.syncT9Boost();
+        }
+
+        /** 九宫格/笔画键面竖屏时临时拉高键盘；离开即还原（传 0）。必须排在
+         * 表情/符号增高之后调用：它们离开时会先发 0，这里再发自己的值；
+         * 它们还在增高时（切去符号/表情页）这里只清标志、不发 0，免得把
+         * 对方的增高覆盖掉。 */
+        syncT9Boost() {
+            const want = !!(this._wantT9 && this.keyLayer === 'letters' && !this.landscape &&
+                !this._emojiBoosted && !this._symBoosted);
+            if (want === !!this._t9Boosted) return;
+            this._t9Boosted = want;
+            if (typeof Native.setTransientKeyboardHeight !== 'function') return;
+            if (!want && (this._emojiBoosted || this._symBoosted)) return;
+            const value = want
+                ? Math.round(this.currentContentHeight() * T9_HEIGHT_BOOST)
+                : 0;
+            this.call(() => Native.setTransientKeyboardHeight(value, this.token));
         }
 
         /** 符号滚动页（非常用/更多）竖屏时临时调高键盘；离开即还原（传 0，
