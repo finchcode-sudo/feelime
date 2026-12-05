@@ -7142,6 +7142,17 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                         const key = document.createElement('button');
                         key.className = 'kb-key ' + (glyph.length > 1 ? 'sym-multi' : 'sym-single');
                         key.textContent = glyph;
+                        if (this.symbolCat === 'script') {
+                            // 上下标页：角标标明这个字符是上标还是下标。
+                            const mark = '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿ'.includes(glyph) ? '上'
+                                : ('₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎'.includes(glyph) ? '下' : '');
+                            if (mark) {
+                                const tag = document.createElement('span');
+                                tag.className = 'sym-tag';
+                                tag.textContent = mark;
+                                key.append(tag);
+                            }
+                        }
                         key.addEventListener('click', () => {
                             this.sendSymbol(text || glyph);
                             if (!text) this.remember(glyph);
