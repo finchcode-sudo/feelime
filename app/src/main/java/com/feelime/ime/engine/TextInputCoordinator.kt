@@ -117,6 +117,8 @@ class TextInputCoordinator(
      *  (mode-fallback §2.5) instead. */
     private var overflowPending = false
     private var composingActive = false
+    /** 当前组合串是否镜像进了编辑器（自家 app 输入框、非数字串）。 */
+    private var composingMirrored = false
     /** The raw pinyin no longer enters the editor, so the
      * coordinator keeps the buffer here - it must be landable when a literal
      * (flick/symbol/popup pick) arrives mid-composition. */
@@ -1282,11 +1284,16 @@ class TextInputCoordinator(
                     // editors' own composing spans keep the classic span.
                     // Own-app editors (settings textareas) mirror the span:
                     // invisible composition there reads as a dead keyboard.
-                    val mirrorComposing = !isPinyinFamily(mode) || ownAppEditor()
+                    // 九宫格的组合串是纯数字键序（646 646），写进输入框毫无意义，
+                    // 还会让设置页搜索框等自家输入框把数字当搜索词、组合被打断，
+                    // 表现为「一直打不了字」——数字序列不镜像，拼音/候选在键盘 UI 看。
+                    val digitsOnly = event.state.composing.all { it.isDigit() || it == ' ' || it == '\'' }
+                    val mirrorComposing = !isPinyinFamily(mode) || (ownAppEditor() && !digitsOnly)
                     if (mirrorComposing) {
                         expectReplacement(event.state.composing.length)
                         editor.setComposing(event.state.composing)
                     }
+                    composingMirrored = mirrorComposing
                 }
                 if (event.state.commit == null && event.state.composing.isEmpty()) {
                     // finishComposingText() accepts the old span as committed
@@ -1295,10 +1302,11 @@ class TextInputCoordinator(
                     // that span first so the final character is not orphaned
                     // into the editor as a literal prefix.
                     if (composingActive) {
-                        if (!isPinyinFamily(mode) || ownAppEditor()) expectReplacement(0)
+                        if (!isPinyinFamily(mode) || composingMirrored) expectReplacement(0)
                         editor.setComposing("")
                         editor.finishComposing()
                     }
+                    composingMirrored = false
                 }
                 if (!event.consumed && event.code == EngineCode.EMPTY_COMPOSING) {
                     deleteOneEditorUnit()

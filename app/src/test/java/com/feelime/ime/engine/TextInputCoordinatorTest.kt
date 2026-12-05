@@ -641,6 +641,26 @@ class TextInputCoordinatorTest {
     }
 
     @Test
+    fun ownAppEditorDoesNotMirrorT9DigitSequence() {
+        // 九宫格组合串是纯数字键序：自家输入框（设置页搜索框）里不镜像，
+        // 否则搜索框出现「646 646」、组合被打断，表现为打不了字。
+        editor = RecordingEditor()
+        events = mutableListOf()
+        fake = FakeEngine()
+        val c = TextInputCoordinator(
+            editor = editor,
+            listener = { events.add(it) },
+            engineFactory = { fake },
+            ownAppEditor = { true },
+        )
+        c.onEditorStarted(sensitive = false)
+        c.selectMode(InputMode.PINYIN)
+        c.key('6'.code)
+        c.key('4'.code)
+        assertTrue(editor.operations.none { it.startsWith("setComposing:6") })
+    }
+
+    @Test
     fun g2B05WarmupFailureReplaysQueueIntoDirectFallback() {
         editor = RecordingEditor()
         events = mutableListOf()
