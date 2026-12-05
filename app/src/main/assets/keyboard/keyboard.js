@@ -6088,14 +6088,23 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         syncT9Boost() {
             const want = !!(this._wantT9 && this.keyLayer === 'letters' && !this.landscape &&
                 !this._emojiBoosted && !this._symBoosted);
-            if (want === !!this._t9Boosted) return;
-            this._t9Boosted = want;
             if (typeof Native.setTransientKeyboardHeight !== 'function') return;
-            if (!want && (this._emojiBoosted || this._symBoosted)) return;
-            const value = want
-                ? Math.round(this.currentContentHeight() * T9_HEIGHT_BOOST)
-                : 0;
-            this.call(() => Native.setTransientKeyboardHeight(value, this.token));
+            if (want) {
+                // 键盘每次重新弹出，原生都会把 override 重置回保存值，所以
+                // 不按「已增高」去重（同手写的做法）；基准取保存值而不是当前
+                // 实测高，反复重发不会越乘越高。原生对同值不重排。
+                const stored = this.storedKbHeight();
+                const base = stored > 0 ? stored : (this.heightDefaultCss || 272);
+                this._t9Boosted = true;
+                const value = Math.round(base * T9_HEIGHT_BOOST);
+                this.call(() => Native.setTransientKeyboardHeight(value, this.token));
+                return;
+            }
+            if (!this._t9Boosted) return;
+            this._t9Boosted = false;
+            // 表情/符号还在增高时别发 0，免得盖掉对方的增高。
+            if (this._emojiBoosted || this._symBoosted) return;
+            this.call(() => Native.setTransientKeyboardHeight(0, this.token));
         }
 
         /** 符号滚动页（非常用/更多）竖屏时临时调高键盘；离开即还原（传 0，
@@ -6175,6 +6184,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             this.setControlView(false);
             this.setExpanded(false);
             this.showLetters();
+            this.syncT9Boost();
             // 重唤键盘（onStartInputView 非 restarting 路径）：手写态把
             // 总高再推一遍——收起期间的高度变化不能把手写面板留在旧值
             // （applyHeightNow 之外的第二条兜底，preview harness 也走这）。
@@ -13286,6 +13296,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         // 手写总高也在这里再推一次：重唤键盘不重跑 renderMode（模式没
         // 变），收起期间动过高度的场合靠这一下回到手写态（P1 重唤折叠）。
         applyHeightNow: () => {
+            keyboard.syncT9Boost();
             keyboard.applyModeHeight();
             keyboard.applyHeight();
         },
