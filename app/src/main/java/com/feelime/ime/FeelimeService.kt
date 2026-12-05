@@ -2354,10 +2354,14 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
     }
 
     private fun pushClipboard() {
-        // 密码框只给最新一条（2026-11-02 用户要求：密码管理器复制后点进登录框
-        // 要能从面板粘贴），不给整段历史；图片不给。
+        // 密码框不给整段历史；图片不给。只给最新一条加上 10 分钟内的最多 3 条
+        // （先复制用户名、再复制密码，两条都要能从面板粘贴）。
         val sensitive = isSensitiveEditor()
-        val items = if (sensitive) clipboardStore.items().take(1) else clipboardStore.items()
+        val all = clipboardStore.items()
+        val now = System.currentTimeMillis()
+        val items = if (sensitive) {
+            all.filterIndexed { index, item -> index == 0 || now - item.time <= 10 * 60_000L }.take(3)
+        } else all
         val images = if (sensitive) emptyList() else clipboardStore.images.items()
         val payload = JSONObject().put(
             "items",
