@@ -62,7 +62,8 @@ object CustomPhraseStore {
     // 31：builtin-words.tsv 新增「角量子数」「磁量子数」「休克尔」「厄米」。
     // 32：builtin-words.tsv 新增「微扰理论」「晶胞」「亲核取代」「亲核加成」「亲电加成」。
     // 33：builtin-words.tsv 新增「哈密顿算符」。
-    private const val DERIVE_VERSION = 33
+    // 34：洪特…哈密顿算符这批只留全拼码，去掉简拼（简拼/T9 数字会顶掉嗯 en 等常用字）。
+    private const val DERIVE_VERSION = 34
 
     private const val T9_DIGITS = "22233344455566677778889999"
 
