@@ -754,6 +754,236 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
     // 英文常用：Gboard 符号页同款键位。行三首键 =\< 是「更多符号」
     // 键，不是字符；它与末位 ⌫ 各占 1.5 列。点它进「更多」分类（Gboard
     // 符号二页同款键位），那页首键 ?123 再回常用。
+    // 符号页长按弹出的中文名（与表情共用 showEmojiTip）；没收录的只放大不报名。
+    const SYMBOL_NAMES = {
+        "$": "美元",
+        "€": "欧元",
+        "£": "英镑",
+        "¥": "日元/人民币",
+        "₩": "韩元",
+        "₽": "卢布",
+        "₹": "卢比",
+        "₫": "越南盾",
+        "฿": "泰铢",
+        "¢": "美分",
+        "¤": "通用货币符号",
+        "₴": "格里夫纳",
+        "₦": "奈拉",
+        "₲": "瓜拉尼",
+        "₱": "比索",
+        "﷼": "里亚尔",
+        "₪": "新谢克尔",
+        "₭": "基普",
+        "₮": "图格里克",
+        "₯": "德拉克马",
+        "％": "全角百分号",
+        "＄": "全角美元符",
+        "＆": "全角与号",
+        "±": "正负号",
+        "×": "乘号",
+        "÷": "除号",
+        "≠": "不等于",
+        "≈": "约等于",
+        "≤": "小于等于",
+        "≥": "大于等于",
+        "∞": "无穷",
+        "√": "根号",
+        "°": "度",
+        "∑": "求和",
+        "∫": "积分",
+        "∏": "连乘",
+        "∈": "属于",
+        "∉": "不属于",
+        "⊂": "真子集",
+        "⊃": "真超集",
+        "∪": "并集",
+        "∩": "交集",
+        "∅": "空集",
+        "′": "撇(角分)",
+        "″": "两撇(角秒)",
+        "‰": "千分号",
+        "⊕": "圆圈加(直和)",
+        "⊗": "圆圈乘(张量积)",
+        "⊙": "圆点(点积)",
+        "∵": "因为",
+        "∴": "所以",
+        "⊥": "垂直",
+        "⇌": "可逆反应(平衡)",
+        "⇄": "正逆反应",
+        "⟶": "长右箭头(生成)",
+        "⇒": "推出",
+        "⇔": "等价",
+        "℃": "摄氏度",
+        "Å": "埃",
+        "‡": "双剑号(过渡态)",
+        "∥": "平行",
+        "∠": "角",
+        "ħ": "约化普朗克常数",
+        "∇": "纳布拉算符",
+        "∂": "偏微分",
+        "∝": "正比于",
+        "⟨": "左尖括号(左矢)",
+        "⟩": "右尖括号(右矢)",
+        "∮": "环路积分",
+        "≪": "远小于",
+        "≫": "远大于",
+        "⊖": "圆圈减",
+        "·": "间隔号",
+        "∆": "增量",
+        "⁰": "上标0",
+        "¹": "上标1",
+        "²": "上标2",
+        "³": "上标3",
+        "⁴": "上标4",
+        "⁵": "上标5",
+        "⁶": "上标6",
+        "⁷": "上标7",
+        "⁸": "上标8",
+        "⁹": "上标9",
+        "₀": "下标0",
+        "₁": "下标1",
+        "₂": "下标2",
+        "₃": "下标3",
+        "₄": "下标4",
+        "₅": "下标5",
+        "₆": "下标6",
+        "₇": "下标7",
+        "₈": "下标8",
+        "₉": "下标9",
+        "⁺": "上标加号",
+        "⁻": "上标减号",
+        "⁼": "上标等号",
+        "⁽": "上标左括号",
+        "⁾": "上标右括号",
+        "ⁿ": "上标n",
+        "₊": "下标加号",
+        "₋": "下标减号",
+        "₌": "下标等号",
+        "₍": "下标左括号",
+        "₎": "下标右括号",
+        "★": "实心五角星",
+        "☆": "空心五角星",
+        "✦": "实心四角星",
+        "✧": "空心四角星",
+        "✩": "描边五角星",
+        "✓": "对勾",
+        "✔": "粗对勾",
+        "✗": "叉",
+        "✘": "粗叉",
+        "☑": "方框对勾",
+        "♔": "白王",
+        "♕": "白后",
+        "♖": "白车",
+        "♗": "白象",
+        "♘": "白马",
+        "♙": "白兵",
+        "♚": "黑王",
+        "♛": "黑后",
+        "♜": "黑车",
+        "♝": "黑象",
+        "♞": "黑马",
+        "♟": "黑兵",
+        "♤": "空心黑桃",
+        "♥": "红桃",
+        "♦": "方块",
+        "♧": "空心梅花",
+        "♩": "四分音符",
+        "♪": "八分音符",
+        "♫": "连八分音符",
+        "①": "带圈数字1",
+        "②": "带圈数字2",
+        "③": "带圈数字3",
+        "④": "带圈数字4",
+        "⑤": "带圈数字5",
+        "⑥": "带圈数字6",
+        "⑦": "带圈数字7",
+        "⑧": "带圈数字8",
+        "⑨": "带圈数字9",
+        "⑩": "带圈数字10",
+        "⑪": "带圈数字11",
+        "⑫": "带圈数字12",
+        "⑬": "带圈数字13",
+        "⑭": "带圈数字14",
+        "⑮": "带圈数字15",
+        "⑯": "带圈数字16",
+        "⑰": "带圈数字17",
+        "⑱": "带圈数字18",
+        "⑲": "带圈数字19",
+        "⑳": "带圈数字20",
+        "⒈": "数字1加点",
+        "⒉": "数字2加点",
+        "⒊": "数字3加点",
+        "⒋": "数字4加点",
+        "⒌": "数字5加点",
+        "⒍": "数字6加点",
+        "⒎": "数字7加点",
+        "⒏": "数字8加点",
+        "⒐": "数字9加点",
+        "α": "小写阿尔法",
+        "β": "小写贝塔",
+        "γ": "小写伽马",
+        "δ": "小写德尔塔",
+        "ε": "小写艾普西龙",
+        "ζ": "小写泽塔",
+        "η": "小写伊塔",
+        "θ": "小写西塔",
+        "ι": "小写约塔",
+        "κ": "小写卡帕",
+        "λ": "小写兰姆达",
+        "μ": "小写缪",
+        "ν": "小写纽",
+        "ξ": "小写克西",
+        "ο": "小写奥米克戎",
+        "π": "小写派",
+        "ρ": "小写柔",
+        "σ": "小写西格玛",
+        "τ": "小写套",
+        "υ": "小写宇普西龙",
+        "φ": "小写斐",
+        "χ": "小写卡伊",
+        "ψ": "小写普西",
+        "ω": "小写欧米伽",
+        "Α": "大写阿尔法",
+        "Β": "大写贝塔",
+        "Γ": "大写伽马",
+        "Δ": "大写德尔塔",
+        "Ε": "大写艾普西龙",
+        "Ζ": "大写泽塔",
+        "Η": "大写伊塔",
+        "Θ": "大写西塔",
+        "Ι": "大写约塔",
+        "Κ": "大写卡帕",
+        "Λ": "大写兰姆达",
+        "Μ": "大写缪",
+        "Ν": "大写纽",
+        "Ξ": "大写克西",
+        "Ο": "大写奥米克戎",
+        "Π": "大写派",
+        "Ρ": "大写柔",
+        "Σ": "大写西格玛",
+        "Τ": "大写套",
+        "Υ": "大写宇普西龙",
+        "Φ": "大写斐",
+        "Χ": "大写卡伊",
+        "Ψ": "大写普西",
+        "Ω": "大写欧米伽",
+        "ς": "词尾西格玛",
+        "ϕ": "斐(变体)",
+        "ϑ": "西塔(变体)",
+        "ϵ": "艾普西龙(变体)",
+        "ϖ": "派(变体)",
+        "←": "左箭头",
+        "↑": "上箭头",
+        "→": "右箭头",
+        "↓": "下箭头",
+        "↔": "左右箭头",
+        "↕": "上下箭头",
+        "↖": "左上箭头",
+        "↗": "右上箭头",
+        "↘": "右下箭头",
+        "↙": "左下箭头",
+        "⇥": "制表符(Tab)",
+    };
     const SYM_MORE = '=\\<';
     const SYM_BACK = '?123';
     const EN_COMMON_ROWS = [
@@ -7142,6 +7372,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                         const key = document.createElement('button');
                         key.className = 'kb-key ' + (glyph.length > 1 ? 'sym-multi' : 'sym-single');
                         key.textContent = glyph;
+                        key.dataset.glyph = glyph;
                         if (this.symbolCat === 'script') {
                             // 上下标页：角标标明这个字符是上标还是下标。
                             const mark = '⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿ'.includes(glyph) ? '上'
@@ -7154,6 +7385,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                             }
                         }
                         key.addEventListener('click', () => {
+                            // 长按弹出名称后随之而来的那次 click 不能把符号打出去。
+                            if (this.emojiTipFired) { this.emojiTipFired = false; return; }
                             this.sendSymbol(text || glyph);
                             if (!text) this.remember(glyph);
                             if (this.symbolCat === 'recent') this.renderSymbols();
@@ -7167,6 +7400,37 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     }
                     box.append(row);
                 }
+                // 长按任一符号 → 放大 + 中文名（逻辑同表情页：移动超过 12px 视为滑动）。
+                let tipTimer = 0;
+                let tipKey = null;
+                let tipX = 0;
+                let tipY = 0;
+                const cancelTip = () => { if (tipTimer) clearTimeout(tipTimer); tipTimer = 0; };
+                box.addEventListener('touchstart', event => {
+                    this.hideEmojiTip();
+                    this.emojiTipFired = false;
+                    const key = event.target;
+                    if (!key || !key.dataset || !key.dataset.glyph) return;
+                    const touch = event.touches[0];
+                    tipX = touch.clientX;
+                    tipY = touch.clientY;
+                    tipKey = key;
+                    cancelTip();
+                    tipTimer = setTimeout(() => {
+                        tipTimer = 0;
+                        this.emojiTipFired = true;
+                        this.showEmojiTip(tipKey);
+                    }, 380);
+                }, { passive: true });
+                box.addEventListener('touchmove', event => {
+                    if (!tipTimer) return;
+                    const touch = event.touches[0];
+                    if (Math.hypot(touch.clientX - tipX, touch.clientY - tipY) > 12) cancelTip();
+                }, { passive: true });
+                const releaseTip = () => { cancelTip(); this.hideEmojiTip(); };
+                box.addEventListener('touchend', releaseTip, { passive: true });
+                box.addEventListener('touchcancel', releaseTip, { passive: true });
+                box.addEventListener('scroll', () => { cancelTip(); this.hideEmojiTip(); }, { passive: true });
                 const bs = this.specialKey('backspace', ICONS.backspace,
                     () => this.backspaceAction(), 'kb-special sym-scroll-bs', 'repeat');
                 wrap.append(box, bs);
@@ -11577,7 +11841,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          * 上方放不下时落在键下方；1.8 秒后、下一次触摸或滚动时收起。 */
         showEmojiTip(key) {
             this.hideEmojiTip();
-            const emoji = key.textContent;
+            const emoji = key.dataset.glyph || key.textContent;
             const tip = document.createElement('div');
             tip.id = 'emojiTip';
             tip.className = 'emoji-tip';
@@ -11586,7 +11850,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             big.textContent = emoji;
             const name = document.createElement('div');
             name.className = 'emoji-tip-name';
-            name.textContent = EMOJI_NAMES[emoji] || '';
+            name.textContent = EMOJI_NAMES[emoji] || SYMBOL_NAMES[emoji] || '';
             tip.append(big);
             if (name.textContent) tip.append(name);
             document.body.append(tip);
