@@ -3572,7 +3572,7 @@ test('offline translate card: debounced translateText, live write into host, fin
     assert(!card.classList.contains('open'), 'card closed');
     equal(world.native.of('translationLiveEnd').length, 1, 'host translation finalized once');
     assert(world.native.of('panelInput').slice(-1)[0].args[0] === false, 'redirect released');
-    equal(boosts().slice(-1)[0].args[0], 0, 'height restored when the dock closes');
+    equal(boosts().slice(-1)[0].args[0], Math.round(272 * 1.10), 'height restored when the dock closes (back to the common keyface boost)');
 });
 
 test('custom keys: settings-page table adopts on hello; bad tables ignored (§15)', {since: '3.21.0'}, () => {
@@ -8515,7 +8515,7 @@ test('emoji view raises the keyboard transiently and restores on exit', {since: 
     const lastValue = () => calls()[calls().length - 1].args[0];
     assert(calls().length >= 1 && lastValue() > 0, 't9 keyface raises the keyboard transiently');
     world.tap(world.document.querySelector('[data-role="symbols"]'));
-    equal(lastValue(), 0, 'plain nine-pad does not raise the keyboard (t9 boost released)');
+    equal(lastValue(), Math.round(272 * 1.10), 'plain nine-pad carries only the common boost (no emoji raise)');
     const beforeEmoji = calls().length;
     world.tap(world.document.querySelector('[data-role="emoji"]'));
     assert(world.document.querySelector('.emoji-area'), 'emoji view is showing');

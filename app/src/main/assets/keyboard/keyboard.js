@@ -3009,7 +3009,6 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         }
 
         renderLetters(layoutName) {
-            this._wantT9 = layoutName === 't9';
             this.syncT9Boost();
             // 换键面 = 旧键面上的在途触摸会话全部作废（codex 复发分析
             // 4.4：replaceChildren 摘掉旧按键后其 end 可能永不到达，旧
@@ -6081,29 +6080,34 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             this.syncT9Boost();
         }
 
-        /** 九宫格/笔画键面竖屏时临时拉高键盘；离开即还原（传 0）。必须排在
-         * 表情/符号增高之后调用：它们离开时会先发 0，这里再发自己的值；
-         * 它们还在增高时（切去符号/表情页）这里只清标志、不发 0，免得把
-         * 对方的增高覆盖掉。 */
+        /** 竖屏下所有常规键面（九宫格/26 键/数字板/符号常用页）统一临时拉高
+         * （T9_HEIGHT_BOOST）；离开即还原（传 0）。表情页、符号滚动页、手写、
+         * 翻译停靠各有自己的增高，不叠加。必须排在表情/符号增高之后调用：它们
+         * 离开时会先发 0，这里再发自己的值；它们还在增高时这里只清标志、不发
+         * 0，免得盖掉对方。 */
+        boostBase() {
+            const stored = this.storedKbHeight();
+            return stored > 0 ? stored : (this.heightDefaultCss || 272);
+        }
+
         syncT9Boost() {
-            const want = !!(this._wantT9 && this.keyLayer === 'letters' && !this.landscape &&
-                !this._emojiBoosted && !this._symBoosted);
+            const want = !!(['letters', 'symbols', 'numpad'].includes(this.keyLayer) &&
+                !this.landscape && this.mode !== 'handwriting' &&
+                !this._emojiBoosted && !this._symBoosted && this.translateBase == null);
             if (typeof Native.setTransientKeyboardHeight !== 'function') return;
             if (want) {
                 // 键盘每次重新弹出，原生都会把 override 重置回保存值，所以
                 // 不按「已增高」去重（同手写的做法）；基准取保存值而不是当前
                 // 实测高，反复重发不会越乘越高。原生对同值不重排。
-                const stored = this.storedKbHeight();
-                const base = stored > 0 ? stored : (this.heightDefaultCss || 272);
                 this._t9Boosted = true;
-                const value = Math.round(base * T9_HEIGHT_BOOST);
+                const value = Math.round(this.boostBase() * T9_HEIGHT_BOOST);
                 this.call(() => Native.setTransientKeyboardHeight(value, this.token));
                 return;
             }
             if (!this._t9Boosted) return;
             this._t9Boosted = false;
-            // 表情/符号还在增高时别发 0，免得盖掉对方的增高。
-            if (this._emojiBoosted || this._symBoosted) return;
+            // 表情/符号/翻译停靠还在增高时别发 0，免得盖掉对方的增高。
+            if (this._emojiBoosted || this._symBoosted || this.translateBase != null) return;
             this.call(() => Native.setTransientKeyboardHeight(0, this.token));
         }
 
@@ -6117,7 +6121,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             if (typeof Native.setTransientKeyboardHeight !== 'function') return;
             this._symBoosted = want;
             const value = want
-                ? Math.round(this.currentContentHeight() * SYM_SCROLL_HEIGHT_BOOST)
+                ? Math.round(this.boostBase() * SYM_SCROLL_HEIGHT_BOOST)
                 : 0;
             this.call(() => Native.setTransientKeyboardHeight(value, this.token));
         }
@@ -6133,7 +6137,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             if (typeof Native.setTransientKeyboardHeight !== 'function') return;
             this._emojiBoosted = want;
             const value = want
-                ? Math.round(this.currentContentHeight() * EMOJI_HEIGHT_BOOST)
+                ? Math.round(this.boostBase() * EMOJI_HEIGHT_BOOST)
                 : 0;
             this.call(() => Native.setTransientKeyboardHeight(value, this.token));
         }
@@ -7272,6 +7276,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         updateSymBar() {
             this.hideSymCatPopup();
             this.syncSymBoost();
+            this.syncT9Boost();
             const bar = document.getElementById('symCatBar');
             if (!bar) return;
             const more = this.symbolCat === 'more';
@@ -11588,6 +11593,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             if (hadBoost && typeof Native.setTransientKeyboardHeight === 'function') {
                 this.call(() => Native.setTransientKeyboardHeight(0, this.token));
             }
+            this.syncT9Boost();
             this.applyHeight();
         }
 
