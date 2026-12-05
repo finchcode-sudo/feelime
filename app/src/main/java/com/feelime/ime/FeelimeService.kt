@@ -2516,6 +2516,9 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
         if (panelInputActive || !::coordinator.isInitialized) return
         val info = currentInputEditorInfo ?: return
         if (isSensitiveEditor(info) || isTerminalLikeEditor(info)) return
+        // 自家 app 的输入框（设置页，WebView）：getTextBeforeCursor 是同步 IPC，
+        // 每次上屏都读一遍会拖慢打字（设置页输入框卡顿的主因），这里不给联想。
+        if (info.packageName == packageName) return
         val connection = currentInputConnection ?: return
         // 光标前刚打出 @：候选条给常见邮箱域名（点选直接接在 @ 后）。不受联想
         // 开关控制，任何输入模式都出；@ 一离开光标前就收走。
