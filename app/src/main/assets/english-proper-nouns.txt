@@ -553,3 +553,8 @@ DuckDuckGo	!
 OpenClaw	!
 QClaw	!
 Shizuku	!
+Bitwarden	!
+KeePass	!
+KeePassXC	!
+KeePassDX	!
+Vaultwarden	!
