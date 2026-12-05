@@ -6095,6 +6095,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 !this.landscape && this.mode !== 'handwriting' &&
                 !this._emojiBoosted && !this._symBoosted && this.translateBase == null);
             if (typeof Native.setTransientKeyboardHeight !== 'function') return;
+            // hello 未到时拿不到用户保存的高度，boostBase 会退到默认 272，算出的
+            // 拉高值反而比用户保存的高度矮（九宫格「有时变矮」的原因）。等 hello。
+            if (want && !this.helloSeen) return;
             if (want) {
                 // 键盘每次重新弹出，原生都会把 override 重置回保存值，所以
                 // 不按「已增高」去重（同手写的做法）；基准取保存值而不是当前
@@ -12262,6 +12265,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // 的高度被无声覆盖（「保存→收起→弹出回旧值」的真凶之一）。
             // hello 到达前一切「按 stored 回推高度」的路径一律不执行。
             this.helloSeen = true;
+            // hello 带来了保存的高度：此前被挡住的拉高现在补发（等本函数把
+            // nativeStoredHeightCss 等写完再算）。
+            setTimeout(() => this.syncT9Boost(), 0);
             // 高度保存回执能力（codex 二轮 P2-5）：新壳才有 onHeightSaved
             // 回执——保存提示的兜底策略按能力分流（见保存按钮 handler）。
             this.nativeCaps = provided;
