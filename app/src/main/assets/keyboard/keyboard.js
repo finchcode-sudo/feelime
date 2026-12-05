@@ -1620,7 +1620,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
     // 符号滚动页（常用/更多除外）临时增高：一屏 4 行，看到的符号更多。
     const SYM_SCROLL_HEIGHT_BOOST = 1.3;
     // 九宫格/笔画键面竖屏临时拉高（底边不动、顶边上移），键更高更瘦。
-    const T9_HEIGHT_BOOST = 1.16;
+    const T9_HEIGHT_BOOST = 1.10;
     // 表情分类条用键盘自己画的线条图标（不是系统彩色表情）；文字仍在
     // aria-label 与小标题里。24×24 网格、描边 1.8、圆角端点，随主题着色。
     const FILL = { fill: 'currentColor', stroke: 'none' };
