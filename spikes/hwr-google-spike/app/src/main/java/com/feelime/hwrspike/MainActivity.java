@@ -1,6 +1,8 @@
 package com.feelime.hwrspike;
 
 import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.ApplicationExitInfo;
 import android.content.Intent;
 import android.content.res.AssetManager;
 import android.net.Uri;
@@ -23,7 +25,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.InputStreamReader;
+import java.util.List;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -127,6 +132,44 @@ public class MainActivity extends Activity {
             }
         } catch (Throwable ignored) {
         }
+        dumpCrashInfo();
+    }
+
+    /** 上次进程怎么死的（退出原因）+ 本应用相关的 logcat 尾部，用来定位 native 崩溃。 */
+    private void dumpCrashInfo() {
+        final StringBuilder sb = new StringBuilder("---- 上次退出原因 ----\n");
+        try {
+            ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            List<ApplicationExitInfo> l = am.getHistoricalProcessExitReasons(getPackageName(), 0, 3);
+            for (ApplicationExitInfo e : l) {
+                sb.append("reason=").append(e.getReason()).append(" status=").append(e.getStatus())
+                        .append(" desc=").append(e.getDescription()).append('\n');
+            }
+        } catch (Throwable t) {
+            sb.append("exitinfo失败: ").append(t).append('\n');
+        }
+        try {
+            Process pr = Runtime.getRuntime().exec(new String[]{"logcat", "-d", "-v", "brief", "-t", "3000"});
+            BufferedReader br = new BufferedReader(new InputStreamReader(pr.getInputStream()));
+            java.util.ArrayList<String> keep = new java.util.ArrayList<>();
+            String ln;
+            while ((ln = br.readLine()) != null) {
+                String lo = ln.toLowerCase();
+                if (ln.startsWith("F/") || ln.startsWith("E/") || lo.contains("libc") || lo.contains("debug")
+                        || lo.contains("hwrspike") || lo.contains("tflite") || lo.contains("scribe")
+                        || lo.contains("check") || lo.contains("abort") || lo.contains("signal")
+                        || lo.contains("handwriting") || lo.contains("fst") || lo.contains("backtrace")
+                        || lo.contains("#0") || lo.contains("#1")) {
+                    keep.add(ln);
+                    if (keep.size() > 80) keep.remove(0);
+                }
+            }
+            sb.append("---- logcat 尾部 ----\n");
+            for (String k : keep) sb.append(k).append('\n');
+        } catch (Throwable t) {
+            sb.append("logcat失败: ").append(t).append('\n');
+        }
+        outView.append(sb.toString());
     }
 
     @Override
