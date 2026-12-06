@@ -998,6 +998,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
                             // 按文本后继查询，与输入模式无关。
                             event.stamp.mode == com.feelime.ime.engine.InputMode.STROKE
                     ) {
+                        learnZhCommit(committed)
                         pushAssoc(com.feelime.ime.engine.AssociationStore.next(applicationContext, committed))
                     } else {
                         clearAssociation()
@@ -1528,6 +1529,9 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
     override fun onFinishInputView(finishingInput: Boolean) {
         Diagnostics.log("ui", "inputViewHidden finishing=$finishingInput")
         learnEmailFromFieldOnLeave()
+        // 联想学习：收键盘时落盘（后台线程，不占主线程）。
+        Thread { com.feelime.ime.engine.UserAssocStore.flush(applicationContext) }
+            .apply { isDaemon = true }.start()
         inputConnectionGeneration += 1
         // 键盘已收起：在途手势会话一并作废（延迟删除丢弃）。
         endBackspaceGestureSession(executeQueued = false)
@@ -2468,7 +2472,24 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
         evaluate("window.Feelime && window.Feelime.onAssoc && window.Feelime.onAssoc($payload)")
     }
 
-    private fun clearAssociation() = pushAssoc(emptyList())
+    private fun clearAssociation() {
+        lastZhCommit = null
+        pushAssoc(emptyList())
+    }
+
+    /** 上一次中文上屏的文本（联想学习的「前文」）；联想被清（换框、非中文上屏、光标离开）即断链。 */
+    private var lastZhCommit: String? = null
+
+    /** 记一次中文上屏给用户联想学习；敏感框和自家输入框不学。 */
+    private fun learnZhCommit(text: String) {
+        val info = currentInputEditorInfo
+        if (isSensitiveEditor(info) || info?.packageName == packageName) {
+            lastZhCommit = null
+            return
+        }
+        com.feelime.ime.engine.UserAssocStore.learnCommit(applicationContext, lastZhCommit, text)
+        lastZhCommit = text
+    }
 
     private fun showClipChip(text: String, sensitive: Boolean, ageMs: Long, stamp: Long) {
         if (stamp != 0L && stamp == lastClipChipStamp) return
@@ -4004,6 +4025,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
                 if (readInkSamples(applicationContext)) handwritingEngine?.recordPick(text)
                 coordinator.pasteExternal(text)
                 if (readAssociation(applicationContext)) {
+                    learnZhCommit(text)
                     // 表在 commit 路径已预热，这里是暖读
                     pushAssoc(com.feelime.ime.engine.AssociationStore.next(applicationContext, text))
                 }

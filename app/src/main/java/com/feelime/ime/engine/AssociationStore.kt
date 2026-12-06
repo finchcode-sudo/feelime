@@ -19,6 +19,8 @@ object AssociationStore {
     private const val PREFIX_PATH = "assoc/zh_prefix.tsv"
     /** 合并结果里前缀补全最多占几条，其余留给 bigram 的「下一词」。 */
     private const val PREFIX_SLOTS = 5
+    /** 用户学过的最多占几条（排最前）。 */
+    private const val USER_SLOTS = 3
     /** 查询取的最长后缀字数；光标前文本刷新联想时按同值取样。 */
     const val MAX_SUFFIX = 4
     private const val MAX_HOPS = 8
@@ -64,10 +66,14 @@ object AssociationStore {
         }
         val bigram = longestSuffixHit(table.orEmpty(), committed)
         val completions = longestSuffixHit(prefixTable.orEmpty(), committed)
-        if (completions.isEmpty()) return bigram
-        // 词库前缀补全在前（操→作/控/场/纵），再接 bigram 的下一词，去重后截断。
+        val learned = UserAssocStore.suggest(context, committed)
+        if (completions.isEmpty() && learned.isEmpty()) return bigram
+        // 用户自己打过的在最前（次数多的靠前），再是词库前缀补全（操→作/控/场/纵），
+        // 再接 bigram 的下一词，去重后截断。
         val merged = LinkedHashSet<String>()
-        completions.take(if (bigram.isEmpty()) MAX_HOPS else PREFIX_SLOTS).forEach { merged.add(it) }
+        learned.take(USER_SLOTS).forEach { merged.add(it) }
+        val room = if (bigram.isEmpty()) MAX_HOPS else PREFIX_SLOTS
+        completions.take(room).forEach { merged.add(it) }
         bigram.forEach { merged.add(it) }
         return merged.take(MAX_HOPS)
     }
