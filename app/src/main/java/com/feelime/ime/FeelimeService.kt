@@ -285,6 +285,8 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
     // default). The user drags the keyboard's top edge in quick settings;
     // the value persists per orientation in feelime_keyboard prefs.
     private var keyboardHeightOverride = 0
+    /** 最近一次 JS 增高（setTransientKeyboardHeight）生效时的方向；复用视图时同方向才保留。 */
+    private var transientOverrideLandscape: Boolean? = null
  // A: drag-time setKeyboardHeight calls coalesce into one pref
     // commit (see setKeyboardHeight).
     private var pendingHeightWrite = 0
@@ -493,6 +495,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
                 // override 是内存态，广播时统一重读，否则写完不生效——
                 // 内存 override 只有旋转/启动才重读。
                 keyboardHeightOverride = storedKeyboardHeight()
+                transientOverrideLandscape = null
                 (keyboardView?.parent as? View)?.requestLayout()
                 // #39 横屏透明度改窗口涂层，pref 变更即重涂。
                 applyChromeColor()
@@ -1051,7 +1054,13 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
         ) {
             (cachedHost.parent as? ViewGroup)?.removeView(cachedHost)
             Diagnostics.log("bridge", "reuseInputView view=${System.identityHashCode(keyboardView)} pageReady=$pageReady")
-            keyboardHeightOverride = storedKeyboardHeight()
+            // 页面（含其增高状态）随视图一起复用：同方向就保留 JS 已设的增高值，
+            // 否则切输入法回来先按保存高度量一帧再被 JS 补发拉高（先矮后弹）。
+            // 方向变了才回保存高度（各方向各存各的）。
+            if (transientOverrideLandscape != isLandscapeNow()) {
+                keyboardHeightOverride = storedKeyboardHeight()
+                transientOverrideLandscape = null
+            }
             main.post { pushBridgeHello() }
             return cachedHost
         }
@@ -1061,6 +1070,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
         servedRevision = active.revision
         assetStore = KeyboardAssetStore(active.dir)
         keyboardHeightOverride = storedKeyboardHeight()
+        transientOverrideLandscape = null
         val keyboardHeight = dp(272)
  // The WebView is transparent - the float band above the
         // keyboard shows the app through it, and the keyboard area paints
@@ -2184,6 +2194,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
         main.post {
  // Each orientation keeps its own height.
             keyboardHeightOverride = storedKeyboardHeight()
+            transientOverrideLandscape = null
             (keyboardView?.parent as? View)?.requestLayout()
             // #39 旋转切换导航条隐藏/恢复。#57：旋转走窗口重建路径，
             // 铺满策略（decorFits/cutout）一并重放——重建后的新 Window
@@ -3650,6 +3661,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
                     val max = if (landscape) landscapeCeilPx() else (realHeightPixels() * 60) / 100
                     physical.coerceIn(min, maxOf(min, max))
                 }
+                transientOverrideLandscape = if (heightCssPx <= 0) null else landscape
                 if (target != keyboardHeightOverride) {
                     keyboardHeightOverride = target
                     (keyboardView?.parent as? View)?.requestLayout()
