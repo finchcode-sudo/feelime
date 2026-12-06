@@ -8,6 +8,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
+import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -64,6 +65,16 @@ public class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(24, 24, 24, 24);
+        // Android 15 强制边到边：内容会被画到状态栏/导航栏下面，按系统栏 insets 垫开。
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
+                v.setPadding(24 + in.getSystemWindowInsetLeft(),
+                        24 + in.getSystemWindowInsetTop(),
+                        24 + in.getSystemWindowInsetRight(),
+                        24 + in.getSystemWindowInsetBottom());
+                return in;
+            }
+        });
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
