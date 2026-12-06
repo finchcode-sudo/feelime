@@ -1,12 +1,17 @@
 name: HWR spike
 
-# 手动触发：构建 spikes/hwr-google-spike（Gboard 手写引擎验证），产物是一个独立的测试 APK，
+# 推送 spike 目录自动构建，也可手动触发；APK 发布到 release spike-latest（每次覆盖）。
+# 构建 spikes/hwr-google-spike（Gboard 手写引擎验证），产物是一个独立的测试 APK，
 # 不影响 Feelime 主应用。引擎与模型取自 models release。
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - "spikes/hwr-google-spike/**"
+      - ".github/workflows/hwr-spike.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -40,3 +45,12 @@ jobs:
           name: hwr-spike-debug
           path: spikes/hwr-google-spike/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 3
+
+      - name: Publish to release spike-latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp spikes/hwr-google-spike/app/build/outputs/apk/debug/app-debug.apk hwr-spike.apk
+          gh release view spike-latest >/dev/null 2>&1 || \
+            gh release create spike-latest --prerelease --title "HWR spike (latest)" --notes "自动构建的测试 APK，每次推送覆盖。"
+          gh release upload spike-latest hwr-spike.apk --clobber
