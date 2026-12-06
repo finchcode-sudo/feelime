@@ -15,11 +15,16 @@ import java.io.File
  */
 object AssociationStore {
     private const val TABLE_PATH = "assoc/zh_bigram.tsv"
+    /** 词库前缀补全表（scripts/build-association-prefix.py）：上屏「操」→ 作/控/场/纵。 */
+    private const val PREFIX_PATH = "assoc/zh_prefix.tsv"
+    /** 合并结果里前缀补全最多占几条，其余留给 bigram 的「下一词」。 */
+    private const val PREFIX_SLOTS = 5
     /** 查询取的最长后缀字数；光标前文本刷新联想时按同值取样。 */
     const val MAX_SUFFIX = 4
     private const val MAX_HOPS = 8
 
     @Volatile private var table: Map<String, List<String>>? = null
+    @Volatile private var prefixTable: Map<String, List<String>>? = null
     private val prewarming = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /** 联想表文件（随引擎数据版本部署）；未部署返回 null。 */
@@ -38,6 +43,8 @@ object AssociationStore {
         synchronized(this) {
             if (table != null) return
             table = runCatching { parse(tableFile(context)) }.getOrNull().orEmpty()
+            prefixTable = runCatching { parse(EngineDataStore.readyFile(context, PREFIX_PATH)) }
+                .getOrNull().orEmpty()
         }
     }
 
@@ -48,11 +55,24 @@ object AssociationStore {
      * 线程后紧跟查询，首次 commit 读到的永远是空表（2026-09-13 实录）。
      * 解析失败缓存空表——联想是增强，不值得每次 commit 重读。 */
     fun next(context: Context, committed: String): List<String> {
-        val map = table ?: synchronized(this) {
-            table ?: runCatching { parse(tableFile(context)) }.getOrNull().orEmpty().also {
-                table = it
+        val map = table
+        val prefixes = prefixTable
+        if (map == null || prefixes == null) {
+            synchronized(this) {
+                if (table == null || prefixTable == null) loadIntoCache(context)
             }
         }
+        val bigram = longestSuffixHit(table.orEmpty(), committed)
+        val completions = longestSuffixHit(prefixTable.orEmpty(), committed)
+        if (completions.isEmpty()) return bigram
+        // 词库前缀补全在前（操→作/控/场/纵），再接 bigram 的下一词，去重后截断。
+        val merged = LinkedHashSet<String>()
+        completions.take(if (bigram.isEmpty()) MAX_HOPS else PREFIX_SLOTS).forEach { merged.add(it) }
+        bigram.forEach { merged.add(it) }
+        return merged.take(MAX_HOPS)
+    }
+
+    private fun longestSuffixHit(map: Map<String, List<String>>, committed: String): List<String> {
         for (length in minOf(MAX_SUFFIX, committed.length) downTo 1) {
             val hops = map[committed.substring(committed.length - length)]
             if (!hops.isNullOrEmpty()) return hops

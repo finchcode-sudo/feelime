@@ -4,6 +4,10 @@
       "bytes": 5475258,
       "sha256": "7fcc0a2a0159e9a57cf8592f43a25c2117961f65150d93fc733a3581c1f85d5f"
     },
+    "assoc/zh_prefix.tsv": {
+      "bytes": 3171238,
+      "sha256": "33fd914c115b3a08c3589fbb35bd67561618807e0cf0ec4b3ba3c7b7245d5b3f"
+    },
     "hunspell/fr.aff": {
       "bytes": 199870,
       "sha256": "c176610cd5dc4846806a65ddd029f422d87978bf58f224aa44222662a16a2de5"

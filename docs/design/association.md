@@ -22,6 +22,18 @@
 - 命中：取上屏文本的**最长可用后缀**（4→1 字）查表。上屏可能是整句，
   不需要分词器。
 
+## 2a. 词库前缀补全（2026-12-06，用户：「操」后面应像谷歌拼音那样出 作/控/场/纵）
+
+bigram 只回答「下一个词」，语料是对话，查「操」这类词首字一条都没有。谷歌拼音的联想
+本质是**词库前缀补全**：词库里以已上屏文本开头的词，只显示剩余部分，按词频排。
+
+- 数据：`engine-data/assoc/zh_prefix.tsv`，`前缀<TAB>剩余<TAB>词频`。由
+  `scripts/build-association-prefix.py` 从 rime-essay 的 `essay.txt`（词频，LGPL-3.0）
+  生成，繁→简用 OpenCC TSPhrases/TSCharacters；词频≥150、前缀 1-3 字、剩余 1-4 字、
+  每前缀 top-8。词库更新只需换 essay.txt 重跑，不手工补词。
+- 查询：`AssociationStore.next` 两张表各取最长后缀命中；合并时前缀补全在前（至多 5 条），
+  再接 bigram 的下一词，去重后截断 8 条。前缀表没命中时结果与原来完全一致。
+
 ## 3. 触发与展示
 
 - 挂点在 service 的 engine listener：`event.state.commit` 非空且模式为
