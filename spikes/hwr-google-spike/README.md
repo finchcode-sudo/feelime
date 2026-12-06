@@ -28,9 +28,9 @@ Java 里按原 APK 的 dex 反编译结果重建了 JNI 契约（类名、字段
 
 ## 用法
 
-1. 取库（APK 在 `huaxianyan/ComebackGooglePinyinInput` 的 `original/` 目录）：
+1. 取库（不带参数会自动从 `huaxianyan/ComebackGooglePinyinInput` 公开仓库下载 APK；也可传本地 APK 路径）：
    ```bash
-   ./fetch-libs.sh /path/to/google-pinyin-input-4.5.2.193126728-arm64-v8a.apk
+   ./fetch-libs.sh
    ```
 2. 构建并安装（用仓库根的 wrapper）：
    ```bash
