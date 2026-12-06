@@ -1,0 +1,8 @@
+build/
+.gradle/
+app/build/
+local.properties
+
+# Google 的闭源二进制与个人笔迹样本：只放本机，不入库
+app/src/main/jniLibs/
+app/src/main/assets/ink-samples*
