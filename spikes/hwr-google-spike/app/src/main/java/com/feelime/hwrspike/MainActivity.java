@@ -2,6 +2,7 @@ package com.feelime.hwrspike;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.AssetManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -12,36 +13,38 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import com.google.android.apps.inputmethod.libs.hmmgesture.JniUtil;
-import com.google.android.libraries.handwriting.classifiers.HandwritingRecognizerJNI.JNIResult;
-import com.google.android.libraries.handwriting.classifiers.WordRecognizerJNI;
+import com.google.android.libraries.handwriting.classifiers.ScribeRecognizerJNI;
+import com.google.android.libraries.handwriting.classifiers.ScribeRecognizerJNI.ScribeContext;
+import com.google.android.libraries.handwriting.classifiers.ScribeRecognizerJNI.ScribeRecognitionCandidate;
+import com.google.android.libraries.handwriting.classifiers.ScribeRecognizerJNI.ScribeRecognitionResult;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 /**
- * 验证 Google 拼音的手写库能否脱离原 App 被调用，以及识别质量如何。
+ * 验证 Gboard 的手写引擎（Scribe）能否脱离原 App 被调用，以及识别质量如何。
  *
- * 分两步，按钮 1 先自检（加载 .so、JniUtil.init、创建识别器），按钮 2 选 Feelime
- * 导出的「手写样本」文件，把笔迹回放给 Google 库，对比候选排名。
+ * 1) 自检（三个变体按钮）：复制模型 → 加载 libintegrated_shared_object.so →
+ *    initNativeRecognizer。变体只差「手势」两个路径怎么填，因为发布包里没有手势模型：
+ *      A 留空  B 复用书写模型  C 用 recospec + pack_mapping
+ * 2) 选 Feelime 导出的手写样本，把笔迹回放给引擎，对比候选排名。
  *
  * native 崩溃会直接杀进程，所以每一步前先把日志同步写文件；重启 App 会先显示上次日志。
  */
 public class MainActivity extends Activity {
     private static final String TAG = "HwrSpike";
     private static final int REQ_PICK = 1;
-    /** 原版传给构造函数的设置名（来自 res 字符串 0x7f11012a）。 */
-    private static final String SETTINGS = "zh20160527_wemoji_i18n_bundle";
-    /** 原版传的是 "lib" + "hwr_zh_model" + ".so"；该 APK 里没有这个文件，先照原样传。 */
-    private static final String MODEL_LIB = "libhwr_zh_model.so";
-    /** 笔迹样本只有 x、y，时间与压力是合成的：同笔点间隔 10ms，笔间隔 120ms。 */
+    private static final String LIB = "integrated_shared_object";
+    /** 样本只有 x、y，时间与压力是合成的：同笔点间隔 10ms，笔间 120ms。 */
     private static final float POINT_DT_MS = 10f;
     private static final float STROKE_GAP_MS = 120f;
     private static final float PRESSURE = 1.0f;
@@ -50,7 +53,8 @@ public class MainActivity extends Activity {
     private ScrollView scroll;
     private File logFile;
     private boolean logFresh = true;
-    private WordRecognizerJNI rec;
+    private ScribeRecognizerJNI jni;
+    private long handle;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -61,15 +65,24 @@ public class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(24, 24, 24, 24);
 
-        Button b1 = new Button(this);
-        b1.setText("1  自检：加载库并创建识别器");
-        b1.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                new Thread(new Runnable() {
-                    @Override public void run() { selfCheck(); }
-                }, "hwr-selfcheck").start();
-            }
-        });
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        final String[] names = {"A 手势留空", "B 手势复用", "C 手势映射"};
+        for (int i = 0; i < 3; i++) {
+            final int v = i;
+            Button b = new Button(this);
+            b.setText("1" + names[i]);
+            b.setTextSize(11f);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View x) {
+                    new Thread(new Runnable() {
+                        @Override public void run() { selfCheck(v); }
+                    }, "hwr-selfcheck").start();
+                }
+            });
+            row.addView(b, new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        }
         Button b2 = new Button(this);
         b2.setText("2  选样本文件并识别");
         b2.setOnClickListener(new View.OnClickListener() {
@@ -86,7 +99,7 @@ public class MainActivity extends Activity {
         scroll = new ScrollView(this);
         scroll.addView(outView);
 
-        root.addView(b1);
+        root.addView(row);
         root.addView(b2);
         root.addView(scroll, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -95,7 +108,7 @@ public class MainActivity extends Activity {
         // 上次若在 native 里崩了，这里能看到崩在哪一行之后。
         try {
             if (logFile.exists()) {
-                byte[] prev = readAll(new java.io.FileInputStream(logFile));
+                byte[] prev = readAll(new FileInputStream(logFile));
                 if (prev.length > 0) {
                     outView.append("---- 上次日志 ----\n" + new String(prev, StandardCharsets.UTF_8)
                             + "---- 本次开始 ----\n");
@@ -147,56 +160,163 @@ public class MainActivity extends Activity {
 
     private static byte[] readAll(InputStream in) throws Exception {
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
-        byte[] buf = new byte[8192];
+        byte[] buf = new byte[1 << 16];
         int n;
         while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
         in.close();
         return bo.toByteArray();
     }
 
+    // ---------------------------------------------------------------- 模型文件
+
+    /** 把 assets/hwr 整个目录树复制到 filesDir/hwr（native 要真实文件路径）。 */
+    private File stageModels() throws Exception {
+        File dst = new File(getFilesDir(), "hwr");
+        AssetManager am = getAssets();
+        copyTree(am, "hwr", dst);
+        return dst;
+    }
+
+    private void copyTree(AssetManager am, String asset, File dst) throws Exception {
+        String[] kids = am.list(asset);
+        if (kids != null && kids.length > 0) {
+            dst.mkdirs();
+            for (String k : kids) copyTree(am, asset + "/" + k, new File(dst, k));
+            return;
+        }
+        // 叶子文件：大小一致就跳过
+        long want = -1;
+        try {
+            android.content.res.AssetFileDescriptor fd = am.openFd(asset);
+            want = fd.getLength();
+            fd.close();
+        } catch (Throwable ignored) {
+            // 压缩资产无法 openFd，照常复制
+        }
+        if (want >= 0 && dst.isFile() && dst.length() == want) return;
+        InputStream in = am.open(asset);
+        OutputStream out = new FileOutputStream(dst);
+        byte[] buf = new byte[1 << 16];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        out.close();
+        in.close();
+    }
+
+    private static File find(File dir, String contains, String suffix, String notContains) {
+        File[] kids = dir.listFiles();
+        if (kids == null) return null;
+        for (File f : kids) {
+            if (f.isDirectory()) {
+                File r = find(f, contains, suffix, notContains);
+                if (r != null) return r;
+            } else {
+                String n = f.getName();
+                if (n.contains(contains) && (suffix == null || n.endsWith(suffix))
+                        && (notContains == null || !n.contains(notContains))) return f;
+            }
+        }
+        return null;
+    }
+
     // ---------------------------------------------------------------- 自检
 
-    private synchronized boolean selfCheck() {
-        if (rec != null) {
-            log("识别器已创建，跳过自检");
+    private synchronized boolean selfCheck(int variant) {
+        if (handle != 0) {
+            log("识别器已创建（handle=" + handle + "），跳过自检；要换变体请先重启 App");
             return true;
         }
-        log("ABI: " + Arrays.toString(Build.SUPPORTED_ABIS) + "  SDK " + Build.VERSION.SDK_INT);
+        log("ABI: " + Arrays.toString(Build.SUPPORTED_ABIS) + "  SDK " + Build.VERSION.SDK_INT
+                + "  变体 " + "ABC".charAt(variant));
+        File dir;
         try {
-            log("loadLibrary(hmm_gesture_hwr_zh) ...");
-            System.loadLibrary("hmm_gesture_hwr_zh");
+            log("复制模型到 filesDir/hwr ...");
+            dir = stageModels();
+            log("  OK");
+        } catch (Throwable t) {
+            log("  失败: " + t + "（assets/hwr 是否已放入模型？见 README）");
+            return false;
+        }
+        File fst = find(dir, "compact.fst", ".local", null);
+        File reco = find(dir, ".recospec", ".local", null);
+        File conf = find(dir, ".conf.tflite", null, null);
+        File seg = find(dir, ".seg.tflite", null, null);
+        File main = find(dir, "transformer.chinese", ".tflite.local", ".conf.");
+        if (main != null && main.getName().contains(".seg.")) main = null;
+        if (main == null) main = findMain(dir);
+        File map = find(dir, "pack_mapping", null, null);
+        log("fst=" + p(fst) + "\nrecospec=" + p(reco) + "\nlstm(main)=" + p(main)
+                + "\nseg=" + p(seg) + "\nconf=" + p(conf) + "\nmapping=" + p(map));
+        if (fst == null || reco == null || main == null) {
+            log("缺少必需模型文件，停止");
+            return false;
+        }
+
+        try {
+            log("System.loadLibrary(" + LIB + ") ...");
+            System.loadLibrary(LIB);
             log("  OK");
         } catch (Throwable t) {
             log("  失败: " + t);
             return false;
         }
-        try {
-            log("JniUtil.init() ...");
-            log("  返回 " + JniUtil.init());
-        } catch (Throwable t) {
-            log("  失败: " + t);
-            // 不中止：有些版本不需要这一步
+
+        String gReco, gLstm;
+        if (variant == 0) {
+            gReco = "";
+            gLstm = "";
+        } else if (variant == 1) {
+            gReco = reco.getAbsolutePath();
+            gLstm = main.getAbsolutePath();
+        } else {
+            gReco = reco.getAbsolutePath();
+            gLstm = map == null ? "" : map.getAbsolutePath();
         }
         try {
-            log("new WordRecognizerJNI(\"" + SETTINGS + "\", \"" + MODEL_LIB + "\") ...");
-            rec = new WordRecognizerJNI(SETTINGS, MODEL_LIB);
-            log("  OK，handle=" + rec.a);
-            if (rec.a == 0) {
-                log("  handle 为 0，初始化大概率没成功");
-            }
-            return rec.a != 0;
+            log("initNativeRecognizer(\n  gestureRecospec=" + gReco + "\n  gestureLstm=" + gLstm
+                    + "\n  writingRecospec=" + reco.getName() + "\n  writingLstm=" + main.getName()
+                    + "\n  writingFst=" + fst.getName() + ") ...");
+            jni = new ScribeRecognizerJNI();
+            handle = jni.initNativeRecognizer(gReco, gLstm, reco.getAbsolutePath(),
+                    main.getAbsolutePath(), fst.getAbsolutePath(),
+                    seg == null ? "" : seg.getAbsolutePath(),
+                    conf == null ? "" : conf.getAbsolutePath());
+            jni.a.set(handle);
+            log("  返回 handle=" + handle);
+            if (handle == 0) log("  handle 为 0，初始化没成功，换一个变体重启 App 再试");
+            return handle != 0;
         } catch (Throwable t) {
             log("  失败: " + t);
-            rec = null;
+            handle = 0;
             return false;
         }
+    }
+
+    private static File findMain(File dir) {
+        File[] kids = dir.listFiles();
+        if (kids == null) return null;
+        for (File f : kids) {
+            if (f.isDirectory()) {
+                File r = findMain(f);
+                if (r != null) return r;
+            } else {
+                String n = f.getName();
+                if (n.startsWith("transformer.chinese") && n.endsWith(".tflite.local")
+                        && !n.contains(".conf.") && !n.contains(".seg.")) return f;
+            }
+        }
+        return null;
+    }
+
+    private static String p(File f) {
+        return f == null ? "(无)" : f.getName() + " " + f.length();
     }
 
     // ---------------------------------------------------------------- 回放样本
 
     private void runSamples(String text) {
-        if (!selfCheck()) {
-            log("自检未通过，不继续");
+        if (handle == 0) {
+            log("还没自检成功，先点上面 1A/1B/1C 之一");
             return;
         }
         JSONArray arr;
@@ -218,62 +338,42 @@ public class MainActivity extends Activity {
         }
         log("样本 " + arr.length() + " 条");
 
-        int n = 0, fTop1 = 0, aTop1 = 0, aTop5 = 0, bTop1 = 0, bTop5 = 0, aFail = 0, bFail = 0;
+        int n = 0, fTop1 = 0, sTop1 = 0, sTop5 = 0, fail = 0;
         for (int i = 0; i < arr.length(); i++) {
             try {
                 JSONObject s = arr.getJSONObject(i);
                 String truth = s.getString("truth");
                 int fRank = s.optInt("rank", -1);
                 JSONObject ink = s.getJSONObject("ink");
-                int w = (int) Math.round(ink.getDouble("w"));
-                int h = (int) Math.round(ink.getDouble("h"));
                 float[][][] strokes = toStrokes(ink.getJSONArray("strokes"));
                 n++;
                 if (fRank == 0) fTop1++;
 
-                String aDesc;
-                int aRank = -1;
+                int rank = -1;
+                String desc;
                 try {
-                    JNIResult r = new JNIResult();
-                    long sess = rec.begin(w, h);
-                    for (float[][] st : strokes) rec.stroke(sess, st);
-                    rec.decodeNow(sess, r);
-                    rec.finish(sess);
-                    aRank = rankOf(r, truth);
-                    aDesc = describe(r);
+                    ScribeContext ctx = new ScribeContext();
+                    ctx.scaledHandwritingSlop = 8;
+                    ScribeRecognitionResult r = jni.callNativeRecognizer(handle, strokes, ctx);
+                    String[] top = firstTexts(r);
+                    rank = indexOf(top, truth);
+                    desc = describe(r);
                 } catch (Throwable t) {
-                    aFail++;
-                    aDesc = "ERR " + t;
+                    fail++;
+                    desc = "ERR " + t;
                 }
-
-                String bDesc;
-                int bRank = -1;
-                try {
-                    JNIResult r = new JNIResult();
-                    rec.recognizeOnce(strokes, w, h, r);
-                    bRank = rankOf(r, truth);
-                    bDesc = describe(r);
-                } catch (Throwable t) {
-                    bFail++;
-                    bDesc = "ERR " + t;
-                }
-
-                if (aRank == 0) aTop1++;
-                if (aRank >= 0 && aRank < 5) aTop5++;
-                if (bRank == 0) bTop1++;
-                if (bRank >= 0 && bRank < 5) bTop5++;
-                log("[" + i + "] " + truth + "  feelime#" + fRank
-                        + "  A#" + aRank + " " + aDesc + "  B#" + bRank + " " + bDesc);
+                if (rank == 0) sTop1++;
+                if (rank >= 0 && rank < 5) sTop5++;
+                log("[" + i + "] " + truth + "  feelime#" + fRank + "  scribe#" + rank + " " + desc);
             } catch (Throwable e) {
                 log("[" + i + "] 样本处理失败: " + e);
             }
         }
         log("==== 汇总 n=" + n + " ====");
-        log("Feelime 当前   top1=" + pct(fTop1, n));
-        log("方式A decode   top1=" + pct(aTop1, n) + " top5=" + pct(aTop5, n) + " 异常=" + aFail);
-        log("方式B recognize top1=" + pct(bTop1, n) + " top5=" + pct(bTop5, n) + " 异常=" + bFail);
+        log("Feelime 当前  top1=" + pct(fTop1, n));
+        log("Gboard Scribe top1=" + pct(sTop1, n) + " top5=" + pct(sTop5, n) + " 异常=" + fail);
         log("注：Feelime 的排名只在你点选了候选时才记录，真正没出现的字不在样本里，所以它偏乐观；"
-                + "A/B 的 #-1 表示正确字不在输出里。");
+                + "scribe 的 #-1 表示正确字不在输出里。");
     }
 
     /** x、y 来自样本；时间与压力合成（样本里没有）。 */
@@ -293,21 +393,40 @@ public class MainActivity extends Activity {
         return out;
     }
 
-    private static int rankOf(JNIResult r, String truth) {
-        if (r == null || r.results == null) return -1;
-        for (int i = 0; i < r.results.length; i++) {
-            if (truth.equals(r.results[i])) return i;
+    /** 第一个带文字的候选的 results。 */
+    private static String[] firstTexts(ScribeRecognitionResult r) {
+        if (r == null) return new String[0];
+        for (ScribeRecognitionCandidate c : r.candidates) {
+            if (c != null && c.text != null && c.text.results != null && c.text.results.length > 0) {
+                return c.text.results;
+            }
         }
+        return new String[0];
+    }
+
+    private static int indexOf(String[] a, String truth) {
+        for (int i = 0; i < a.length; i++) if (truth.equals(a[i])) return i;
         return -1;
     }
 
-    private static String describe(JNIResult r) {
-        if (r == null || r.results == null) return "(null)";
+    private static String describe(ScribeRecognitionResult r) {
+        if (r == null) return "(null)";
         StringBuilder sb = new StringBuilder();
-        int n = Math.min(r.results.length, 6);
-        for (int i = 0; i < n; i++) sb.append(r.results[i]);
-        if (r.scores != null && r.scores.length > 0) sb.append(" s0=").append(r.scores[0]);
-        return sb.toString();
+        int ci = 0;
+        for (ScribeRecognitionCandidate c : r.candidates) {
+            sb.append("[g").append(c == null ? -1 : c.gesture).append(':');
+            if (c != null && c.text != null && c.text.results != null) {
+                for (int i = 0; i < Math.min(6, c.text.results.length); i++) {
+                    sb.append(c.text.results[i]);
+                }
+                if (c.text.scores != null && c.text.scores.length > 0) {
+                    sb.append(" s0=").append(c.text.scores[0]);
+                }
+            }
+            sb.append(']');
+            if (++ci >= 3) break;
+        }
+        return sb.length() == 0 ? "(无候选)" : sb.toString();
     }
 
     private static String pct(int a, int n) {

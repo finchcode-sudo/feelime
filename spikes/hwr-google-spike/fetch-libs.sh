@@ -1,52 +1,44 @@
 #!/usr/bin/env bash
-# 从 Google 拼音 4.5.2 arm64-v8a 的 APK 里取出手写库，放到 spike 的 jniLibs。
-# 这些是 Google 的闭源二进制：只放本机，已被 .gitignore，禁止提交或随公开 Release 分发。
+# 取回 Gboard 手写引擎和中文手写模型（来自 finchcode-sudo/feelime 的 models release），
+# 放进 spike 的 jniLibs 与 assets。这些是 Google 的闭源文件：只放本机，已被 .gitignore，
+# 禁止提交进仓库。
 #
-# 用法:
-#   ./fetch-libs.sh                 # 不带参数：从 huaxianyan/ComebackGooglePinyinInput 公开仓库下载 APK
-#   ./fetch-libs.sh /path/to.apk    # 或指定本地 APK
+# 用法: ./fetch-libs.sh
 set -euo pipefail
 
-URL="https://raw.githubusercontent.com/huaxianyan/ComebackGooglePinyinInput/master/original/google-pinyin-input-4.5.2.193126728-arm64-v8a.apk"
-APK_SIZE=19148368
-DEST="$(cd "$(dirname "$0")" && pwd)/app/src/main/jniLibs/arm64-v8a"
-LIBS=(libhmm_gesture_hwr_zh.so libhwrword.so libgnustl_shared.so)
+BASE="https://github.com/finchcode-sudo/feelime/releases/download/models"
+SO_NAME="libintegrated_shared_object.so"
+SO_SIZE=33995120
+ZIP_NAME="handwriting.zip"
+ZIP_SIZE=32723834
 
-APK="${1:-}"
-TMP=""
-if [ -z "$APK" ]; then
-    TMP="$(mktemp -d)"
-    trap 'rm -rf "$TMP"' EXIT
-    APK="$TMP/google-pinyin.apk"
-    echo "下载 $URL"
-    curl -fL --retry 3 -o "$APK" "$URL"
-    GOT="$(wc -c < "$APK" | tr -d ' ')"
-    if [ "$GOT" != "$APK_SIZE" ]; then
-        echo "APK 大小不对：期望 $APK_SIZE，实际 $GOT（可能下载被截断或不是真文件）" >&2
-        exit 1
-    fi
-fi
+HERE="$(cd "$(dirname "$0")" && pwd)"
+SO_DEST="$HERE/app/src/main/jniLibs/arm64-v8a"
+HWR_DEST="$HERE/app/src/main/assets/hwr"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
 
-mkdir -p "$DEST"
+size_of() { wc -c < "$1" | tr -d ' '; }
+
+mkdir -p "$SO_DEST" "$HWR_DEST"
+
+echo "下载 $SO_NAME"
+curl -fL --retry 3 -o "$TMP/$SO_NAME" "$BASE/$SO_NAME"
+[ "$(size_of "$TMP/$SO_NAME")" = "$SO_SIZE" ] || { echo "$SO_NAME 大小不对" >&2; exit 1; }
+cp "$TMP/$SO_NAME" "$SO_DEST/$SO_NAME"
+
+echo "下载 $ZIP_NAME"
+curl -fL --retry 3 -o "$TMP/$ZIP_NAME" "$BASE/$ZIP_NAME"
+[ "$(size_of "$TMP/$ZIP_NAME")" = "$ZIP_SIZE" ] || { echo "$ZIP_NAME 大小不对" >&2; exit 1; }
+
 if command -v unzip >/dev/null 2>&1; then
-    for l in "${LIBS[@]}"; do
-        unzip -o -j "$APK" "lib/arm64-v8a/$l" -d "$DEST" >/dev/null
-    done
+    unzip -o -q "$TMP/$ZIP_NAME" -d "$HWR_DEST"
 else
-    python3 - "$APK" "$DEST" "${LIBS[@]}" <<'PY'
-import sys, zipfile, os
-apk, dest, *libs = sys.argv[1:]
-z = zipfile.ZipFile(apk)
-for l in libs:
-    with open(os.path.join(dest, l), "wb") as f:
-        f.write(z.read("lib/arm64-v8a/" + l))
+    python3 - "$TMP/$ZIP_NAME" "$HWR_DEST" <<'PY'
+import sys, zipfile
+zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])
 PY
 fi
 
-# 核对主库大小（6926712 字节），防止拿到占位文件
-SZ="$(wc -c < "$DEST/libhmm_gesture_hwr_zh.so" | tr -d ' ')"
-if [ "$SZ" != "6926712" ]; then
-    echo "libhmm_gesture_hwr_zh.so 大小不对：期望 6926712，实际 $SZ" >&2
-    exit 1
-fi
-ls -l "$DEST"
+ls -l "$SO_DEST"
+find "$HWR_DEST" -type f -exec ls -l {} \;
