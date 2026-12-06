@@ -4535,6 +4535,14 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
                     view.getLocationOnScreen(location)
                     val bottom = location[1] + view.height
                     val overlap = (bottom - (metrics.bounds.bottom - reserved)).coerceIn(0, reserved)
+                    // 弹出后 800ms 内窗口还在滑入/换输入法的过渡里，view 的屏幕位置是
+                    // 瞬时值：读出比已知值小就是假的（真机实录：从别的键盘切过来，
+                    // 整个键盘下沉 ≈ 手势条预留，压住把手后又弹回）。这段时间只升不降。
+                    val sinceShow = android.os.SystemClock.elapsedRealtime() - floatPendingSince
+                    if (overlap < lastShownSafeBottom && floatPendingSince > 0L && sinceShow in 0..800L) {
+                        Diagnostics.log("insets", "safe dip ignored raw=$overlap keep=$lastShownSafeBottom since=${sinceShow}ms")
+                        return lastShownSafeBottom.coerceIn(0, reserved)
+                    }
                     lastShownSafeBottom = overlap
                     return overlap
                 }
