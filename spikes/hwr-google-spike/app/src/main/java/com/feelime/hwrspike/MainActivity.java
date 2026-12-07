@@ -100,7 +100,7 @@ public class MainActivity extends Activity {
                     LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         }
         Button b3 = new Button(this);
-        b3.setText("3  自动试手势参数（约1分钟，保持亮屏）");
+        b3.setText("3  试去掉LM的手势recospec（约半分钟，保持亮屏）");
         b3.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View x) {
                 new Thread(new Runnable() {
@@ -464,11 +464,18 @@ public class MainActivity extends Activity {
             // 参数顺序（取自 Gboard 日志串）：gesture recospec, gesture lstm, writing recospec,
             // confidence, segmentor, writing lstm, writing fst。后 5 位固定为 RCSMF，
             // 只变前两位（手势 recospec / 手势 lstm），'-' 表示空串。
+            // 上一轮结论：手势 recospec 用写字的 recospec 会报 BUNDLED_LM_FST not found（它内嵌了 LM FST，
+            // 手势识别器没有这个 FST）。这里把内嵌 FST 那一段删掉，做成 G，顶替手势 recospec。
+            File fake = new File(dir, "gesture-fake.recospec");
+            try (FileOutputStream fo = new FileOutputStream(fake)) {
+                fo.write(ProtoStrip.drop(readAll(new FileInputStream(reco)),
+                        new long[]{158518157L, 4, 6, 3}));
+            }
+            m.put('G', fake.getAbsolutePath());
+            log("gesture-fake.recospec " + fake.length() + " 字节（原 " + reco.length() + "）");
             java.util.ArrayList<String> codes = new java.util.ArrayList<>();
-            for (String gl : new String[]{"M", "S", "C", "F", "-"}) {
-                for (String gr : new String[]{"R", "-"}) {
-                    codes.add(gr + gl + "RCSMF");
-                }
+            for (String gl : new String[]{"M", "S", "C"}) {
+                codes.add("G" + gl + "RCSMF");
             }
             int n = 0;
             for (String code : codes) {
