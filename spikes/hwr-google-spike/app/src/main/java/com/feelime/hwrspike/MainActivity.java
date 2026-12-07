@@ -100,7 +100,7 @@ public class MainActivity extends Activity {
                     LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         }
         Button b3 = new Button(this);
-        b3.setText("3  再试两种手势recospec（约20秒，保持亮屏）");
+        b3.setText("3  用真手势包试写字参数顺序（几分钟，保持亮屏）");
         b3.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View x) {
                 new Thread(new Runnable() {
@@ -466,22 +466,25 @@ public class MainActivity extends Activity {
             // 只变前两位（手势 recospec / 手势 lstm），'-' 表示空串。
             // 上一轮结论：手势 recospec 用写字的 recospec 会报 BUNDLED_LM_FST not found（它内嵌了 LM FST，
             // 手势识别器没有这个 FST）。这里把内嵌 FST 那一段删掉，做成 G，顶替手势 recospec。
-            // 上一轮：手势 lstm 用主 tflite（M）时模型本身加载通过，卡在语言模型：
-            //   原 recospec      -> BUNDLED_LM_FST not found（没人注册这个 FST）
-            //   整段删掉 LM      -> Unable to parse language model
-            // 所以这轮试：G=只删 LM 的名字（保留内嵌的 120KB 数据当内联 FST），
-            //            H=只删 #6 里除参数外的 LM 以外字段不动、改删整个 #6，
-            //            I=只把 LM 名字改成空串。
-            byte[] rb = readAll(new FileInputStream(reco));
-            writeFile(new File(dir, "gesture-g.recospec"),
-                    ProtoStrip.drop(rb, new long[]{158518157L, 4, 6, 3, 1}));
-            writeFile(new File(dir, "gesture-h.recospec"),
-                    ProtoStrip.drop(rb, new long[]{158518157L, 4, 6}));
-            m.put('G', new File(dir, "gesture-g.recospec").getAbsolutePath());
-            m.put('H', new File(dir, "gesture-h.recospec").getAbsolutePath());
+            // 真手势包已就位（X=scribe recospec, Y=scribe tflite）。上一轮结果：手势这对通过了，
+            // 之后报 Unable to parse language model（写字那一组的参数顺序可能不对）。
+            // 手势两位固定为 XY，后 5 位（写字 recospec/conf/seg/主lstm/fst）全排列，当前猜测 RCSMF 排最前。
+            File gr = findScribe(dir, "recospec");
+            File gl = findScribe(dir, "tflite");
+            if (gr == null || gl == null) {
+                log("没找到 scribe 手势包，停止");
+                return;
+            }
+            m.put('X', gr.getAbsolutePath());
+            m.put('Y', gl.getAbsolutePath());
+            java.util.ArrayList<String> five = new java.util.ArrayList<>(
+                    Arrays.asList("R", "M", "F", "S", "C"));
+            java.util.List<String> ps = new java.util.ArrayList<>();
+            perms(five, "", ps);
+            ps.remove("RCSMF");
+            ps.add(0, "RCSMF");
             java.util.ArrayList<String> codes = new java.util.ArrayList<>();
-            codes.add("GMRCSMF");
-            codes.add("HMRCSMF");
+            for (String q : ps) codes.add("XY" + q);
             int n = 0;
             for (String code : codes) {
                 n++;
