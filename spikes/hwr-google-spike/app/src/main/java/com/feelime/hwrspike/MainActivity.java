@@ -100,7 +100,7 @@ public class MainActivity extends Activity {
                     LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         }
         Button b3 = new Button(this);
-        b3.setText("3  自动试参数顺序（约10分钟，保持亮屏）");
+        b3.setText("3  自动试手势参数（约1分钟，保持亮屏）");
         b3.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View x) {
                 new Thread(new Runnable() {
@@ -391,6 +391,23 @@ public class MainActivity extends Activity {
         return false;
     }
 
+    /** 子进程崩溃原因：logcat 里最近的 Abort message / 空指针信息。 */
+    private String lastAbort() {
+        try {
+            Process pr = Runtime.getRuntime().exec(new String[]{"logcat", "-d", "-v", "brief", "-t", "400"});
+            BufferedReader br = new BufferedReader(new InputStreamReader(pr.getInputStream()));
+            String ln, hit = "(无)";
+            while ((ln = br.readLine()) != null) {
+                if (ln.contains("Abort message") || ln.contains("Cause:") || ln.contains("Check failed")) {
+                    hit = ln.length() > 260 ? ln.substring(0, 260) : ln;
+                }
+            }
+            return hit;
+        } catch (Throwable t) {
+            return "logcat失败 " + t;
+        }
+    }
+
     private String probeOne(int n, String[] args) {
         File d = new File(getFilesDir(), "probe");
         d.mkdirs();
@@ -444,16 +461,15 @@ public class MainActivity extends Activity {
             m.put('F', fst.getAbsolutePath());
             m.put('S', seg.getAbsolutePath());
             m.put('C', conf.getAbsolutePath());
-            java.util.ArrayList<String> five = new java.util.ArrayList<>(
-                    Arrays.asList("R", "M", "F", "S", "C"));
-            java.util.List<String> ps = new java.util.ArrayList<>();
-            perms(five, "", ps);
-            // 当前猜测的顺序 RMFSC 排最前
-            ps.remove("RMFSC");
-            ps.add(0, "RMFSC");
+            // 参数顺序（取自 Gboard 日志串）：gesture recospec, gesture lstm, writing recospec,
+            // confidence, segmentor, writing lstm, writing fst。后 5 位固定为 RCSMF，
+            // 只变前两位（手势 recospec / 手势 lstm），'-' 表示空串。
             java.util.ArrayList<String> codes = new java.util.ArrayList<>();
-            for (String q : ps) codes.add("--" + q);   // 手势两个位置留空
-            for (String q : ps) codes.add("RM" + q);   // 手势位置复用 reco+main
+            for (String gl : new String[]{"M", "S", "C", "F", "-"}) {
+                for (String gr : new String[]{"R", "-"}) {
+                    codes.add(gr + gl + "RCSMF");
+                }
+            }
             int n = 0;
             for (String code : codes) {
                 n++;
@@ -464,6 +480,7 @@ public class MainActivity extends Activity {
                 }
                 String r = probeOne(n, a);
                 log("#" + n + " " + code + " -> " + r);
+                if (r.equals("CRASH")) log("   " + lastAbort());
                 if (r.startsWith("OK") && !r.contains("handle=0")) {
                     log("**找到可用顺序：" + code + "（7个参数依次对应字母）**");
                     return;
