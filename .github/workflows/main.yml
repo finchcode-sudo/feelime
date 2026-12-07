@@ -75,9 +75,7 @@ jobs:
           curl -fL --retry 3 -o app/src/main/jniLibs/arm64-v8a/libintegrated_shared_object.so "$B/libintegrated_shared_object.so"
           test "$(stat -c %s app/src/main/jniLibs/arm64-v8a/libintegrated_shared_object.so)" = 33995120
           curl -fL --retry 3 -o "$RUNNER_TEMP/handwriting.zip" "$B/handwriting.zip"
-          curl -fL --retry 3 -o "$RUNNER_TEMP/handwriting2.zip" "$B/handwriting2.zip"
           unzip -qo "$RUNNER_TEMP/handwriting.zip" -d "$RUNNER_TEMP/hw"
-          unzip -qo "$RUNNER_TEMP/handwriting2.zip" -d "$RUNNER_TEMP/hw"
           A=app/src/main/assets/gboard-hwr
           find "$RUNNER_TEMP/hw" -type f | sed "s|$RUNNER_TEMP/hw/||"
           pick() { f="$(find "$RUNNER_TEMP/hw" -type f -path "*$1*" | head -1)"; test -n "$f" || { echo "missing $1"; exit 1; }; cp "$f" "$A/$2"; }
