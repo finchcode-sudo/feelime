@@ -1113,6 +1113,7 @@ body.landscape .edit-grid { gap: 4px 5px; }
     grid-template-columns: 0.8fr 1.2fr 1.2fr 1.2fr 1fr;
     grid-template-rows: repeat(4, var(--kb-row-h, 44px));
     gap: 5px;
+    align-content: end;
 }
 /* Left strip: vertical scroll over plain-click keys - bindTouch's
  * preventDefault would kill the drag (same lesson as .sym-cat). */
@@ -1160,6 +1161,9 @@ body.landscape .edit-grid { gap: 4px 5px; }
     grid-template-columns: 0.7fr 1fr 1fr 1fr 0.7fr;
     grid-template-rows: repeat(4, var(--kb-row-h, 44px));
     gap: 4px;
+    /* 窗口先长高、行高还没重排的过渡帧：多出来的高度放在键区上方，键贴底不动
+     * （否则底下露一截空白，像键盘底边上移）。稳态下格高=容器高，无影响。 */
+    align-content: end;
 }
 /* 左列：常用字符/音节条（native pan-y 滚动，键不 bindTouch——
  * preventDefault 杀拖动，同 .num-syms 的教训）+ 底部符号面板键。
