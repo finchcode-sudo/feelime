@@ -92,7 +92,7 @@ jobs:
         run: |
           mkdir -p app/src/main/assets/translate-models "$RUNNER_TEMP/tm"
           curl -fL --retry 3 -o "$RUNNER_TEMP/models-zh-en.zip" \
-            "https://github.com/${{ github.repository }}/releases/download/translate-models-v1/models-zh-en.zip"
+            "https://github.com/${{ github.repository }}/releases/download/models/models-zh-en.zip"
           unzip -o "$RUNNER_TEMP/models-zh-en.zip" -d "$RUNNER_TEMP/tm"
           cp "$RUNNER_TEMP"/tm/bin/* app/src/main/assets/translate-models/
           ls -la app/src/main/assets/translate-models
