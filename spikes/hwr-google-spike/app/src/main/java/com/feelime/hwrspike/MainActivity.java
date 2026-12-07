@@ -352,12 +352,12 @@ public class MainActivity extends Activity {
                     + "\n  writingRecospec=" + reco.getName() + "\n  writingLstm=" + main.getName()
                     + "\n  writingFst=" + fst.getName() + ") ...");
             jni = new ScribeRecognizerJNI();
-            // 参数顺序取自 Gboard 日志串：gesture recospec, gesture lstm, writing recospec,
-            // confidence model, writing segmentor, writing lstm, writing fst
+            // 实测可用的参数顺序（自动试排列得出）：
+            // gesture recospec, gesture lstm, writing recospec, writing lstm(主), fst, seg, conf
             handle = jni.initNativeRecognizer(gReco, gLstm, reco.getAbsolutePath(),
-                    conf == null ? "" : conf.getAbsolutePath(),
+                    main.getAbsolutePath(), fst.getAbsolutePath(),
                     seg == null ? "" : seg.getAbsolutePath(),
-                    main.getAbsolutePath(), fst.getAbsolutePath());
+                    conf == null ? "" : conf.getAbsolutePath());
             jni.a.set(handle);
             log("  返回 handle=" + handle);
             if (handle == 0) log("  handle 为 0，初始化没成功，换一个变体重启 App 再试");
@@ -559,7 +559,7 @@ public class MainActivity extends Activity {
 
     private void runSamples(String text) {
         if (handle == 0) {
-            log("还没自检成功，先点上面 1A/1B/1C 之一");
+            log("还没初始化成功，先点上面的 1D");
             return;
         }
         JSONArray arr;
