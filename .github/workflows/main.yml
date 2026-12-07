@@ -79,14 +79,15 @@ jobs:
           unzip -qo "$RUNNER_TEMP/handwriting.zip" -d "$RUNNER_TEMP/hw"
           unzip -qo "$RUNNER_TEMP/handwriting2.zip" -d "$RUNNER_TEMP/hw"
           A=app/src/main/assets/gboard-hwr
-          pick() { f="$(find "$RUNNER_TEMP/hw" -type f -name "$1" | head -1)"; test -n "$f" || { echo "missing $1"; exit 1; }; cp "$f" "$A/$2"; }
+          find "$RUNNER_TEMP/hw" -type f | sed "s|$RUNNER_TEMP/hw/||"
+          pick() { f="$(find "$RUNNER_TEMP/hw" -type f -path "*$1*" | head -1)"; test -n "$f" || { echo "missing $1"; exit 1; }; cp "$f" "$A/$2"; }
           pick 'scribe.chinese.20250829tfreco.recospec.local' gesture-recospec.gbhwr
           pick 'scribe.chinese.20250829tfreco.tflite.local' gesture.gbhwr
           pick 'qrnn.zh-CN.reco_20251103.fst_20250826.recospec.local' writing-recospec.gbhwr
           pick 'transformer.chinese.20250826.tflite.local' writing.gbhwr
           pick 'cmn_hans_cn.compact.fst.local' writing-fst.gbhwr
-          pick 'transformer.chinese.seg*.local' writing-seg.gbhwr
-          pick 'transformer.chinese.conf*.local' confidence.gbhwr
+          pick 'transformer_chinese_seg_tflite' writing-seg.gbhwr
+          pick 'transformer_chinese_conf_tflite' confidence.gbhwr
           ls -la $A
 
       - name: Download translation models
