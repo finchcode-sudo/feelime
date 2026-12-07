@@ -99,6 +99,15 @@ public class MainActivity extends Activity {
             row.addView(b, new LinearLayout.LayoutParams(0,
                     LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         }
+        Button b3 = new Button(this);
+        b3.setText("3  自动试参数顺序（约10分钟，保持亮屏）");
+        b3.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View x) {
+                new Thread(new Runnable() {
+                    @Override public void run() { probeAll(); }
+                }, "hwr-probe").start();
+            }
+        });
         Button b2 = new Button(this);
         b2.setText("2  选样本文件并识别");
         b2.setOnClickListener(new View.OnClickListener() {
@@ -116,6 +125,7 @@ public class MainActivity extends Activity {
         scroll.addView(outView);
 
         root.addView(row);
+        root.addView(b3);
         root.addView(b2);
         root.addView(scroll, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -343,6 +353,118 @@ public class MainActivity extends Activity {
             log("  失败: " + t);
             handle = 0;
             return false;
+        }
+    }
+
+    // ---------------------------------------------------------------- 自动试参数顺序
+
+    private static void perms(java.util.ArrayList<String> rest, String pre, java.util.List<String> out) {
+        if (rest.isEmpty()) { out.add(pre); return; }
+        for (int i = 0; i < rest.size(); i++) {
+            java.util.ArrayList<String> r = new java.util.ArrayList<>(rest);
+            String c = r.remove(i);
+            perms(r, pre + c, out);
+        }
+    }
+
+    private boolean probeAlive() {
+        try {
+            ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            for (ActivityManager.RunningAppProcessInfo i : am.getRunningAppProcesses()) {
+                if (i.processName.endsWith(":probe")) return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    private String probeOne(int n, String[] args) {
+        File d = new File(getFilesDir(), "probe");
+        d.mkdirs();
+        File st = new File(d, "start-" + n), dn = new File(d, "done-" + n);
+        st.delete();
+        dn.delete();
+        try {
+            startService(new Intent(this, ProbeService.class).putExtra("args", args).putExtra("n", n));
+        } catch (Throwable t) {
+            return "启动失败 " + t;
+        }
+        long t0 = System.currentTimeMillis();
+        boolean started = false;
+        while (System.currentTimeMillis() - t0 < 60000) {
+            try { Thread.sleep(200); } catch (InterruptedException e) { return "中断"; }
+            if (dn.exists()) {
+                try { return new String(readAll(new FileInputStream(dn)), StandardCharsets.UTF_8); }
+                catch (Throwable t) { return "读结果失败"; }
+            }
+            if (st.exists()) started = true;
+            if (started && !probeAlive()) return "CRASH";
+            if (!started && System.currentTimeMillis() - t0 > 15000) return "NOSTART";
+        }
+        return "TIMEOUT";
+    }
+
+    private void probeAll() {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            }
+        });
+        try {
+            log("== 自动试参数顺序 ==");
+            File dir = stageModels();
+            File fst = find(dir, "compact.fst", ".local", null);
+            File reco = find(dir, ".recospec", ".local", null);
+            File conf = find(dir, ".conf.tflite", null, null);
+            File seg = find(dir, ".seg.tflite", null, null);
+            File main = find(dir, "transformer.chinese", ".tflite.local", ".conf.");
+            if (main != null && main.getName().contains(".seg.")) main = null;
+            if (main == null) main = findMain(dir);
+            if (fst == null || reco == null || main == null || seg == null || conf == null) {
+                log("缺模型文件，停止");
+                return;
+            }
+            // R=recospec M=主tflite F=fst S=seg C=conf
+            java.util.HashMap<Character, String> m = new java.util.HashMap<>();
+            m.put('R', reco.getAbsolutePath());
+            m.put('M', main.getAbsolutePath());
+            m.put('F', fst.getAbsolutePath());
+            m.put('S', seg.getAbsolutePath());
+            m.put('C', conf.getAbsolutePath());
+            java.util.ArrayList<String> five = new java.util.ArrayList<>(
+                    Arrays.asList("R", "M", "F", "S", "C"));
+            java.util.List<String> ps = new java.util.ArrayList<>();
+            perms(five, "", ps);
+            // 当前猜测的顺序 RMFSC 排最前
+            ps.remove("RMFSC");
+            ps.add(0, "RMFSC");
+            java.util.ArrayList<String> codes = new java.util.ArrayList<>();
+            for (String q : ps) codes.add("--" + q);   // 手势两个位置留空
+            for (String q : ps) codes.add("RM" + q);   // 手势位置复用 reco+main
+            int n = 0;
+            for (String code : codes) {
+                n++;
+                String[] a = new String[7];
+                for (int i = 0; i < 7; i++) {
+                    char c = code.charAt(i);
+                    a[i] = c == '-' ? "" : m.get(c);
+                }
+                String r = probeOne(n, a);
+                log("#" + n + " " + code + " -> " + r);
+                if (r.startsWith("OK") && !r.contains("handle=0")) {
+                    log("**找到可用顺序：" + code + "（7个参数依次对应字母）**");
+                    return;
+                }
+            }
+            log("全部试完，没有一个成功");
+        } catch (Throwable t) {
+            log("probe 出错: " + t);
+        } finally {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                }
+            });
         }
     }
 
