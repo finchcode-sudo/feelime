@@ -100,7 +100,7 @@ public class MainActivity extends Activity {
                     LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         }
         Button b3 = new Button(this);
-        b3.setText("3  试去掉LM的手势recospec（约半分钟，保持亮屏）");
+        b3.setText("3  再试两种手势recospec（约20秒，保持亮屏）");
         b3.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View x) {
                 new Thread(new Runnable() {
@@ -466,17 +466,22 @@ public class MainActivity extends Activity {
             // 只变前两位（手势 recospec / 手势 lstm），'-' 表示空串。
             // 上一轮结论：手势 recospec 用写字的 recospec 会报 BUNDLED_LM_FST not found（它内嵌了 LM FST，
             // 手势识别器没有这个 FST）。这里把内嵌 FST 那一段删掉，做成 G，顶替手势 recospec。
-            File fake = new File(dir, "gesture-fake.recospec");
-            try (FileOutputStream fo = new FileOutputStream(fake)) {
-                fo.write(ProtoStrip.drop(readAll(new FileInputStream(reco)),
-                        new long[]{158518157L, 4, 6, 3}));
-            }
-            m.put('G', fake.getAbsolutePath());
-            log("gesture-fake.recospec " + fake.length() + " 字节（原 " + reco.length() + "）");
+            // 上一轮：手势 lstm 用主 tflite（M）时模型本身加载通过，卡在语言模型：
+            //   原 recospec      -> BUNDLED_LM_FST not found（没人注册这个 FST）
+            //   整段删掉 LM      -> Unable to parse language model
+            // 所以这轮试：G=只删 LM 的名字（保留内嵌的 120KB 数据当内联 FST），
+            //            H=只删 #6 里除参数外的 LM 以外字段不动、改删整个 #6，
+            //            I=只把 LM 名字改成空串。
+            byte[] rb = readAll(new FileInputStream(reco));
+            writeFile(new File(dir, "gesture-g.recospec"),
+                    ProtoStrip.drop(rb, new long[]{158518157L, 4, 6, 3, 1}));
+            writeFile(new File(dir, "gesture-h.recospec"),
+                    ProtoStrip.drop(rb, new long[]{158518157L, 4, 6}));
+            m.put('G', new File(dir, "gesture-g.recospec").getAbsolutePath());
+            m.put('H', new File(dir, "gesture-h.recospec").getAbsolutePath());
             java.util.ArrayList<String> codes = new java.util.ArrayList<>();
-            for (String gl : new String[]{"M", "S", "C"}) {
-                codes.add("G" + gl + "RCSMF");
-            }
+            codes.add("GMRCSMF");
+            codes.add("HMRCSMF");
             int n = 0;
             for (String code : codes) {
                 n++;
@@ -519,6 +524,12 @@ public class MainActivity extends Activity {
             }
         }
         return null;
+    }
+
+    private static void writeFile(File f, byte[] d) throws Exception {
+        try (FileOutputStream o = new FileOutputStream(f)) {
+            o.write(d);
+        }
     }
 
     private static File findMain(File dir) {
