@@ -419,7 +419,7 @@ android {
     kotlinOptions { jvmTarget = "17" }
 
     androidResources {
-        noCompress += listOf("onnx", "txt", "vocab")
+        noCompress += listOf("onnx", "txt", "vocab", "gbhwr")
     }
 
     packaging {

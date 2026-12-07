@@ -67,6 +67,28 @@ jobs:
           cargo ndk -t arm64-v8a --platform 23 -o ../../app/src/main/jniLibs build --release
           ls -la ../../app/src/main/jniLibs/arm64-v8a/libfeelime_translate.so
 
+      # ---- Gboard Scribe 手写：Google 二进制/模型只在 CI 从自有 release 拉入 APK，不入库 ----
+      - name: Download Gboard handwriting
+        run: |
+          B="https://github.com/${{ github.repository }}/releases/download/models"
+          mkdir -p app/src/main/jniLibs/arm64-v8a app/src/main/assets/gboard-hwr "$RUNNER_TEMP/hw"
+          curl -fL --retry 3 -o app/src/main/jniLibs/arm64-v8a/libintegrated_shared_object.so "$B/libintegrated_shared_object.so"
+          test "$(stat -c %s app/src/main/jniLibs/arm64-v8a/libintegrated_shared_object.so)" = 33995120
+          curl -fL --retry 3 -o "$RUNNER_TEMP/handwriting.zip" "$B/handwriting.zip"
+          curl -fL --retry 3 -o "$RUNNER_TEMP/handwriting2.zip" "$B/handwriting2.zip"
+          unzip -qo "$RUNNER_TEMP/handwriting.zip" -d "$RUNNER_TEMP/hw"
+          unzip -qo "$RUNNER_TEMP/handwriting2.zip" -d "$RUNNER_TEMP/hw"
+          A=app/src/main/assets/gboard-hwr
+          pick() { f="$(find "$RUNNER_TEMP/hw" -type f -name "$1" | head -1)"; test -n "$f" || { echo "missing $1"; exit 1; }; cp "$f" "$A/$2"; }
+          pick 'scribe.chinese.20250829tfreco.recospec.local' gesture-recospec.gbhwr
+          pick 'scribe.chinese.20250829tfreco.tflite.local' gesture.gbhwr
+          pick 'qrnn.zh-CN.reco_20251103.fst_20250826.recospec.local' writing-recospec.gbhwr
+          pick 'transformer.chinese.20250826.tflite.local' writing.gbhwr
+          pick 'cmn_hans_cn.compact.fst.local' writing-fst.gbhwr
+          pick 'transformer.chinese.seg*.local' writing-seg.gbhwr
+          pick 'transformer.chinese.conf*.local' confidence.gbhwr
+          ls -la $A
+
       - name: Download translation models
         run: |
           mkdir -p app/src/main/assets/translate-models "$RUNNER_TEMP/tm"

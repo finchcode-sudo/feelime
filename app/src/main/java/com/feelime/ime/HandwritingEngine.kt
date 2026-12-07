@@ -87,7 +87,7 @@ class HandwritingEngine(
         InkSampleStore.appendAsync(context, line)
     }
 
-    fun isModelAvailable(): Boolean = seqAssetsPresent() || modelStore.sourceFor(MODEL_ROLE) != null
+    fun isModelAvailable(): Boolean = seqAssetsPresent() || gboardAssetsPresent() || modelStore.sourceFor(MODEL_ROLE) != null
 
     fun recognizeInk(reqId: Int, payload: String, pageToken: String) {
         if (released) return
@@ -135,7 +135,26 @@ class HandwritingEngine(
         }
     }
 
+    private val scribe = GboardScribe(context)
+
+    /** Gboard Scribe 优先（开关 [PREF_GBOARD]，默认开）；其结果置顶，原 Melnyk 候选作备选。 */
     private fun recognize(reqId: Int, payload: String): InkResult {
+        val useScribe = UiLanguage.preferences(context).getBoolean(PREF_GBOARD, true)
+        val top = if (useScribe) {
+            val request = HandwritingInk.parseInkRequest(payload)
+            if (request == null) null else runCatching { scribe.recognize(request.strokes) }
+                .onFailure { Log.w(TAG, "scribe failed", it) }.getOrNull()
+        } else null
+        val legacy = if (top == null) recognizeLegacy(reqId, payload)
+        else runCatching { recognizeLegacy(reqId, payload) }.getOrElse { InkResult(reqId, emptyList(), "failed") }
+        if (top == null) return legacy
+        val merged = GboardScribe.merge(top, legacy.candidates)
+        lastInk = LastInk(payload, merged.map { it.text })
+        Diagnostics.logCritical("inkScribe", "e=$engineId req=$reqId n=${merged.size}")
+        return InkResult(reqId, merged, null)
+    }
+
+    private fun recognizeLegacy(reqId: Int, payload: String): InkResult {
         val request = HandwritingInk.parseInkRequest(payload) ?: run {
             Diagnostics.logCritical("inkSkip", "reason=parse e=$engineId req=$reqId")
             return InkResult(reqId, emptyList(), "failed")
@@ -216,6 +235,10 @@ class HandwritingEngine(
             } finally { nativeStep("output-close") { output.close() } }
         } finally { nativeStep("tensor-close") { tensor.close() } }
     }
+
+    private fun gboardAssetsPresent(): Boolean = runCatching {
+        context.assets.openFd("gboard-hwr/writing.gbhwr").close()
+    }.isSuccess
 
     private fun seqAssetsPresent(): Boolean = runCatching {
         context.assets.open(SEQ_MODEL_ASSET).close()
@@ -365,6 +388,7 @@ class HandwritingEngine(
     }
 
     private fun closeSession() {
+        runCatching { scribe.release() }
         val ownedSeq = seqSession
         seqSession = null
         seqVocabulary = emptyList()
@@ -388,6 +412,8 @@ class HandwritingEngine(
     companion object {
         private val engineIds = AtomicInteger()
         private const val TAG = "FeelimeInk"
+        /** 手写引擎开关：true=Gboard Scribe 优先（资源缺失自动退回原引擎）。 */
+        const val PREF_GBOARD = "handwriting_gboard"
         const val MAX_PAYLOAD_CHARS = 512 * 1024
         const val MODEL_ROLE = "handwriting-rec"
         const val MODEL_FILE = "handwriting/model.onnx"

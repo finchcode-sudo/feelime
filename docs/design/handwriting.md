@@ -512,3 +512,13 @@ updateComposing 管，与 qwerty 一致）。
 - 设置页「手写样本」：默认关。打开后点选手写候选时，把笔迹 payload、选中的字、排名、前 10 候选存到 `files/ink-samples.jsonl`，最多 1000 条。只存本机、不上传、不进备份。
 - 设置页可导出（JSON 数组）和两击清除。
 - `scripts/eval_handwriting.py` 读导出文件统计 top-k 命中率和排名最靠后的字。改参数前后各导一次对比。
+
+## Gboard Scribe 引擎（可选，优先）
+
+识别时 `GboardScribe`（JNI 类在 `com.google.android.libraries.handwriting`，
+名字/签名不可改）先识别，结果置顶，原 Melnyk 候选作备选；引擎/模型缺失或
+初始化失败自动退回原路径。开关 `HandwritingEngine.PREF_GBOARD`（默认开）。
+Google 二进制与模型不入库：CI 从自有 release `models` 下载
+`libintegrated_shared_object.so`、`handwriting.zip`、`handwriting2.zip`，
+落到 `jniLibs` 与 `assets/gboard-hwr/`（.gitignore）。依据：`spikes/hwr-google-spike`
+实测 33 样本 top1 94% vs 79%。

@@ -35,3 +35,7 @@
 
 # 内置离线翻译：JNI 按类名/方法名绑定，不能被改名或裁掉。
 -keep class com.feelime.ime.OfflineTranslator { *; }
+
+# Gboard Scribe 手写（libintegrated_shared_object.so）：native 按类名/字段名/
+# 方法签名反射，不能改名或裁掉。
+-keep class com.google.android.libraries.handwriting.** { *; }

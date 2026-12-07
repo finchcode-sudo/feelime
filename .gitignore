@@ -64,3 +64,8 @@ app/src/main/jniLibs/arm64-v8a/libfeelime_translate.so
 app/src/main/assets/translate-models/
 native/feelime-translate/target/
 native/feelime-translate/Cargo.lock
+
+# Gboard Scribe 手写：Google 二进制与模型只由 CI 从自有 release 拉取，
+# 绝不入库（见 docs/design/handwriting.md）。
+app/src/main/jniLibs/arm64-v8a/libintegrated_shared_object.so
+app/src/main/assets/gboard-hwr/
