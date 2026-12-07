@@ -83,8 +83,8 @@ public class MainActivity extends Activity {
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        final String[] names = {"A 手势留空", "B 手势复用", "C 手势映射"};
-        for (int i = 0; i < 3; i++) {
+        final String[] names = {"A 留空", "B 复用", "C 映射", "D 真手势"};
+        for (int i = 0; i < 4; i++) {
             final int v = i;
             Button b = new Button(this);
             b.setText("1" + names[i]);
@@ -291,7 +291,7 @@ public class MainActivity extends Activity {
             return true;
         }
         log("ABI: " + Arrays.toString(Build.SUPPORTED_ABIS) + "  SDK " + Build.VERSION.SDK_INT
-                + "  变体 " + "ABC".charAt(variant));
+                + "  变体 " + "ABCD".charAt(variant));
         File dir;
         try {
             log("复制模型到 filesDir/hwr ...");
@@ -332,19 +332,32 @@ public class MainActivity extends Activity {
         } else if (variant == 1) {
             gReco = reco.getAbsolutePath();
             gLstm = main.getAbsolutePath();
-        } else {
+        } else if (variant == 2) {
             gReco = reco.getAbsolutePath();
             gLstm = map == null ? "" : map.getAbsolutePath();
+        } else {
+            // D：用 Gboard 下载的真·手势包（scribe_chinese_...）
+            File gr = findScribe(dir, "recospec");
+            File gl = findScribe(dir, "tflite");
+            log("gesture recospec=" + p(gr) + "\ngesture lstm=" + p(gl));
+            if (gr == null || gl == null) {
+                log("没找到 scribe 手势包（assets/hwr 里需要 scribe_chinese_* 文件夹），停止");
+                return false;
+            }
+            gReco = gr.getAbsolutePath();
+            gLstm = gl.getAbsolutePath();
         }
         try {
             log("initNativeRecognizer(\n  gestureRecospec=" + gReco + "\n  gestureLstm=" + gLstm
                     + "\n  writingRecospec=" + reco.getName() + "\n  writingLstm=" + main.getName()
                     + "\n  writingFst=" + fst.getName() + ") ...");
             jni = new ScribeRecognizerJNI();
+            // 参数顺序取自 Gboard 日志串：gesture recospec, gesture lstm, writing recospec,
+            // confidence model, writing segmentor, writing lstm, writing fst
             handle = jni.initNativeRecognizer(gReco, gLstm, reco.getAbsolutePath(),
-                    main.getAbsolutePath(), fst.getAbsolutePath(),
+                    conf == null ? "" : conf.getAbsolutePath(),
                     seg == null ? "" : seg.getAbsolutePath(),
-                    conf == null ? "" : conf.getAbsolutePath());
+                    main.getAbsolutePath(), fst.getAbsolutePath());
             jni.a.set(handle);
             log("  返回 handle=" + handle);
             if (handle == 0) log("  handle 为 0，初始化没成功，换一个变体重启 App 再试");
@@ -466,6 +479,22 @@ public class MainActivity extends Activity {
                 }
             });
         }
+    }
+
+    /** 找 scribe 手势包里的文件：路径含 scribe，文件名含 key（recospec / tflite）。 */
+    private static File findScribe(File dir, String key) {
+        File[] kids = dir.listFiles();
+        if (kids == null) return null;
+        for (File f : kids) {
+            if (f.isDirectory()) {
+                File r = findScribe(f, key);
+                if (r != null) return r;
+            } else if (f.getAbsolutePath().toLowerCase().contains("scribe")
+                    && f.getName().toLowerCase().contains(key)) {
+                return f;
+            }
+        }
+        return null;
     }
 
     private static File findMain(File dir) {

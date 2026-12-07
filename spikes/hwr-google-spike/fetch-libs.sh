@@ -40,5 +40,16 @@ zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])
 PY
 fi
 
+# 手势包（可选）：Gboard 的 scribe_chinese_* 两个文件夹，打成 handwriting2.zip 传到同一 release
+echo "下载 handwriting2.zip（手势包，没有就跳过）"
+if curl -fL --retry 3 -o "$TMP/handwriting2.zip" "$BASE/handwriting2.zip"; then
+    python3 - "$TMP/handwriting2.zip" "$HWR_DEST" <<'PY'
+import sys, zipfile
+zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])
+PY
+else
+    echo "没有 handwriting2.zip，跳过"
+fi
+
 ls -l "$SO_DEST"
 find "$HWR_DEST" -type f -exec ls -l {} \;
