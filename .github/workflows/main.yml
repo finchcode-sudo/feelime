@@ -102,6 +102,21 @@ jobs:
           cp "$RUNNER_TEMP"/tm/bin/* app/src/main/assets/translate-models/
           ls -la app/src/main/assets/translate-models
 
+      # 固定调试签名：没有它每次 CI 都临时生成新密钥，新旧包签名不同、无法覆盖安装。
+      # 密钥库 base64 存在 secret FEELIME_DEBUG_KEYSTORE_B64（口令 android / 别名 androiddebugkey）。
+      - name: Restore debug keystore
+        env:
+          KS_B64: ${{ secrets.FEELIME_DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KS_B64" ]; then echo "::warning::FEELIME_DEBUG_KEYSTORE_B64 未配置，使用临时调试签名（无法覆盖安装旧包）"; exit 0; fi
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/debug.keystore"
+          {
+            echo "FEELIME_DEBUG_KEYSTORE=$RUNNER_TEMP/debug.keystore"
+            echo "FEELIME_DEBUG_STORE_PASSWORD=android"
+            echo "FEELIME_DEBUG_KEY_ALIAS=androiddebugkey"
+            echo "FEELIME_DEBUG_KEY_PASSWORD=android"
+          } >> "$GITHUB_ENV"
+
       - name: Build full debug APK
         run: |
           chmod +x gradlew
