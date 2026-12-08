@@ -6098,6 +6098,20 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             root.style.setProperty('--band', (this.bandFullCss - boost) + 'px');
             this.floatBand = this.bandFullCss - boost;
             try { this.applyHeight(); } catch (e) { /* 下一次 resize 兜底 */ }
+            // 窗口不再 resize：书写画布的像素尺寸要在版面稳定后（两帧）强制对账，
+            // 否则画布位图与 CSS 盒错位，笔迹偏离手指。
+            const settle = () => {
+                try {
+                    this.applyHeight();
+                    if (this.mode === 'handwriting') {
+                        this._inkViewport = '';
+                        this.inkSyncViewport();
+                    }
+                } catch (e) { /* ignore */ }
+            };
+            if (typeof requestAnimationFrame === 'function') {
+                requestAnimationFrame(() => { settle(); requestAnimationFrame(settle); });
+            }
         }
 
         boostBase() {
