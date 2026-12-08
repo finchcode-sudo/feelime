@@ -514,6 +514,16 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
         }
     }
 
+    /** 照片权限授权后：立刻导入刚截的屏并刷新剪贴板面板（提示条随之消失）。 */
+    private val photoPermissionReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
+            onMain {
+                if (clipboardStore.collectEnabled) clipboardStore.importRecentScreenshot()
+                pushClipboard()
+            }
+        }
+    }
+
     /** 语音权限透明 Activity 的回执（docs/design/userdata.md §2）。 */
     private val voicePermissionReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
@@ -876,6 +886,11 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
             android.content.IntentFilter(VoicePermissionActivity.ACTION_VOICE_PERMISSION_GRANTED).apply {
                 addAction(VoicePermissionActivity.ACTION_VOICE_PERMISSION_DENIED)
             },
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        registerReceiver(
+            photoPermissionReceiver,
+            android.content.IntentFilter(PhotoPermissionActivity.ACTION_PHOTO_PERMISSION_GRANTED),
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         // 设置页可能在我没运行时导入了带词库的备份（暂存目录已就位）：
@@ -1655,6 +1670,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
         unregisterReceiver(baseDictReceiver)
         unregisterReceiver(keyboardPrefsReceiver)
         unregisterReceiver(voicePermissionReceiver)
+        runCatching { unregisterReceiver(photoPermissionReceiver) }
         UiLanguage.preferences(this)
             .unregisterOnSharedPreferenceChangeListener(uiLanguageListener)
         // close any live engine session before tearing down.
@@ -4311,13 +4327,11 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
             }
         }
 
-        /** 「最近截图」需要照片权限：跳到本应用的系统设置页，用户在那里开启。 */
+        /** 「最近截图」需要照片权限：直接弹系统授权窗（被永久拒绝时才退到设置页）。 */
         @JavascriptInterface
         fun openPhotoSettings(token: String) = guarded(token, limited = true) {
-            val intent = android.content.Intent(
-                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                android.net.Uri.fromParts("package", packageName, null),
-            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            val intent = android.content.Intent(this@FeelimeService, PhotoPermissionActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             runCatching { startActivity(intent) }
         }
 

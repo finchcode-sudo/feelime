@@ -11142,7 +11142,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 && !this.photoHintDismissed && typeof Native.openPhotoSettings === 'function') {
                 const hint = document.createElement('div');
                 hint.className = 'panel-note panel-hint';
-                hint.textContent = t("想在这里直接粘贴刚截的屏？点此到系统设置开启「照片」权限");
+                hint.textContent = t("想在这里直接粘贴刚截的屏？点此授权「照片」权限");
                 hint.addEventListener('click', () => {
                     // 本次键盘会话内只提示一次，点过就收起。
                     this.photoHintDismissed = true;
