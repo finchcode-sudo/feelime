@@ -12267,7 +12267,14 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             this.helloSeen = true;
             // hello 带来了保存的高度：此前被挡住的拉高现在补发（等本函数把
             // nativeStoredHeightCss 等写完再算）。
-            setTimeout(() => this.syncT9Boost(), 0);
+            // 手写态的临时增高同理：整页重载（切输入法回来服务被销毁重建）时
+            // 页面起得比 hello 早，applyModeHeight 被 helloSeen 挡掉，之后没有
+            // 任何触发再补——手写面板就停在保存高度（2026-12-08 日志：重建后
+            // vh=496，复用路径是 563）。hello 到达后补一次，幂等。
+            setTimeout(() => {
+                this.syncT9Boost();
+                if (this.mode === 'handwriting') this.applyModeHeight();
+            }, 0);
             // 高度保存回执能力（codex 二轮 P2-5）：新壳才有 onHeightSaved
             // 回执——保存提示的兜底策略按能力分流（见保存按钮 handler）。
             this.nativeCaps = provided;
