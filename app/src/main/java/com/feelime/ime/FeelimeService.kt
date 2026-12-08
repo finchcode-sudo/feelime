@@ -285,6 +285,8 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
     // default). The user drags the keyboard's top edge in quick settings;
     // the value persists per orientation in feelime_keyboard prefs.
     private var keyboardHeightOverride = 0
+    /** 高度变化后清掉陈旧帧平移（见 setTransientKeyboardHeight）。 */
+    private val clearHeightShift = Runnable { keyboardView?.translationY = 0f }
     /** 最近一次 JS 增高（setTransientKeyboardHeight）生效时的方向；复用视图时同方向才保留。 */
     private var transientOverrideLandscape: Boolean? = null
  // A: drag-time setKeyboardHeight calls coalesce into one pref
@@ -3684,7 +3686,16 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
                 }
                 transientOverrideLandscape = if (heightCssPx <= 0) null else landscape
                 if (target != keyboardHeightOverride) {
+                    val delta = (target - keyboardHeightOverride).toFloat()
                     keyboardHeightOverride = target
+                    // 窗口向上长高/向下缩矮时，WebView 先显示旧尺寸的陈旧帧并贴窗口顶，
+                    // 键就跟着顶边上跳（底下露空白）。让陈旧帧按高度差反向平移，键位
+                    // 留在原处；页面按新高度重绘后（约两三帧）再把平移归零。
+                    keyboardView?.let { view ->
+                        view.removeCallbacks(clearHeightShift)
+                        view.translationY = view.translationY + delta
+                        view.postDelayed(clearHeightShift, HEIGHT_SHIFT_CLEAR_MS)
+                    }
                     (keyboardView?.parent as? View)?.requestLayout()
                 }
             }
@@ -4965,6 +4976,8 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
 
     private companion object {
         const val LOCAL_HOST = "feelime.local"
+        /** 页面按新高度重绘所需的大致时间，期间用平移托住键位。 */
+        const val HEIGHT_SHIFT_CLEAR_MS = 90L
         /** 光标变化后重算联想的合并延迟（连续退格/拖光标只算最后一次）。 */
         const val ASSOCIATION_REFRESH_DELAY_MS = 25L
 
