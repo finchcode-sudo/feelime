@@ -3570,7 +3570,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                     // 保存值，页面却还记着上次的值，去重会让原生保持矮、页面按高排版。
                     // 原生侧同值是空操作，每次重发没有代价。
                     this._inkBoost = desired;
-                    this.call(() => Native.setTransientKeyboardHeight(desired, this.token));
+                    this.sendTransientHeight(desired);
                     this.applyKbHeightLocal(desired);
                 } else {
                     this.releaseInkBoost();
@@ -3588,7 +3588,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             if (!this._inkBoost) return;
             this._inkBoost = 0;
             if (typeof Native.setTransientKeyboardHeight === 'function') {
-                this.call(() => Native.setTransientKeyboardHeight(0, this.token));
+                this.sendTransientHeight(0);
             }
         }
 
@@ -6085,6 +6085,21 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
          * 翻译停靠各有自己的增高，不叠加。必须排在表情/符号增高之后调用：它们
          * 离开时会先发 0，这里再发自己的值；它们还在增高时这里只清标志、不发
          * 0，免得盖掉对方。 */
+        /** 临时增高：窗口总高恒定，增高 = 页内把 --band 缩小（与原生同口径钳制），
+         *  同帧重排，底部键位不动。无预留带（横屏/旧原生）时只发桥。 */
+        sendTransientHeight(value) {
+            this.call(() => Native.setTransientKeyboardHeight(value, this.token));
+            const hold = Number(this.holdExtraCss) || 0;
+            if (!hold || !this.bandFullCss) return;
+            const boost = value > 0
+                ? Math.max(0, Math.min(hold, Math.round(value) - this.boostBase()))
+                : 0;
+            const root = document.documentElement;
+            root.style.setProperty('--band', (this.bandFullCss - boost) + 'px');
+            this.floatBand = this.bandFullCss - boost;
+            try { this.applyHeight(); } catch (e) { /* 下一次 resize 兜底 */ }
+        }
+
         boostBase() {
             const stored = this.storedKbHeight();
             return stored > 0 ? stored : (this.heightDefaultCss || 272);
@@ -6104,14 +6119,14 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
                 // 实测高，反复重发不会越乘越高。原生对同值不重排。
                 this._t9Boosted = true;
                 const value = Math.round(this.boostBase() * T9_HEIGHT_BOOST);
-                this.call(() => Native.setTransientKeyboardHeight(value, this.token));
+                this.sendTransientHeight(value);
                 return;
             }
             if (!this._t9Boosted) return;
             this._t9Boosted = false;
             // 表情/符号/翻译停靠还在增高时别发 0，免得盖掉对方的增高。
             if (this._emojiBoosted || this._symBoosted || this.translateBase != null) return;
-            this.call(() => Native.setTransientKeyboardHeight(0, this.token));
+            this.sendTransientHeight(0);
         }
 
         /** 符号滚动页（非常用/更多）竖屏时临时调高键盘；离开即还原（传 0，
@@ -6126,7 +6141,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const value = want
                 ? Math.round(this.boostBase() * SYM_SCROLL_HEIGHT_BOOST)
                 : 0;
-            this.call(() => Native.setTransientKeyboardHeight(value, this.token));
+            this.sendTransientHeight(value);
         }
 
         /** 表情子视图显示时临时调高键盘，离开（回字母/符号层、切回数字
@@ -6142,7 +6157,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             const value = want
                 ? Math.round(this.boostBase() * EMOJI_HEIGHT_BOOST)
                 : 0;
-            this.call(() => Native.setTransientKeyboardHeight(value, this.token));
+            this.sendTransientHeight(value);
         }
 
         hideKeyLayers() {
@@ -11584,7 +11599,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             this.translateDockPx = px;
             if (typeof Native.setTransientKeyboardHeight === 'function') {
                 const value = this.translateBase + px;
-                this.call(() => Native.setTransientKeyboardHeight(value, this.token));
+                this.sendTransientHeight(value);
             }
             this.applyHeight();
         }
@@ -11594,7 +11609,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             this.translateDockPx = 0;
             this.translateBase = null;
             if (hadBoost && typeof Native.setTransientKeyboardHeight === 'function') {
-                this.call(() => Native.setTransientKeyboardHeight(0, this.token));
+                this.sendTransientHeight(0);
             }
             this.syncT9Boost();
             this.applyHeight();
@@ -12528,6 +12543,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // room every popup may float into (0 keeps everything inside
             // the IME view, e.g. the preview harness).
             this.floatBand = Number(payload.floatBand) || 0;
+            this.bandFullCss = Number(payload.bandFull) || 0;
+            this.holdExtraCss = Number(payload.holdExtra) || 0;
             // Real-screen height-card range (same clamp the native
             // setKeyboardHeight enforces) - innerHeight rides the keyboard
             // itself, so it can never define the drag range (see heightBounds).
