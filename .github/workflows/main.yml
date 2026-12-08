@@ -67,14 +67,19 @@ jobs:
           cargo ndk -t arm64-v8a --platform 23 -o ../../app/src/main/jniLibs build --release
           ls -la ../../app/src/main/jniLibs/arm64-v8a/libfeelime_translate.so
 
-      # ---- Gboard Scribe 手写：Google 二进制/模型只在 CI 从自有 release 拉入 APK，不入库 ----
+      # ---- Gboard Scribe 手写：Google 二进制/模型只在 CI 从私有仓库 finchcode-sudo/models 拉入 APK，不入库 ----
       - name: Download Gboard handwriting
+        env:
+          GH_TOKEN: ${{ secrets.MODELS_REPO_TOKEN }}
         run: |
-          B="https://github.com/${{ github.repository }}/releases/download/models"
+          # 文件在私有仓库 finchcode-sudo/models 的 release「models」里；没配 token
+          # 就跳过（APK 退回原 Melnyk 手写，构建不失败）。
+          if [ -z "$GH_TOKEN" ]; then echo "::warning::MODELS_REPO_TOKEN 未配置，跳过 Gboard 手写"; exit 0; fi
           mkdir -p app/src/main/jniLibs/arm64-v8a app/src/main/assets/gboard-hwr "$RUNNER_TEMP/hw"
-          curl -fL --retry 3 -o app/src/main/jniLibs/arm64-v8a/libintegrated_shared_object.so "$B/libintegrated_shared_object.so"
+          gh release download models -R finchcode-sudo/models --clobber \
+            -p libintegrated_shared_object.so -D app/src/main/jniLibs/arm64-v8a
           test "$(stat -c %s app/src/main/jniLibs/arm64-v8a/libintegrated_shared_object.so)" = 33995120
-          curl -fL --retry 3 -o "$RUNNER_TEMP/handwriting.zip" "$B/handwriting.zip"
+          gh release download models -R finchcode-sudo/models --clobber -p handwriting.zip -D "$RUNNER_TEMP"
           unzip -qo "$RUNNER_TEMP/handwriting.zip" -d "$RUNNER_TEMP/hw"
           A=app/src/main/assets/gboard-hwr
           find "$RUNNER_TEMP/hw" -type f | sed "s|$RUNNER_TEMP/hw/||"
