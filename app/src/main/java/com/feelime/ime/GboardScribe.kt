@@ -25,9 +25,10 @@ internal class GboardScribe(private val context: Context) {
     fun recognize(strokes: List<List<HandwritingInk.InkPoint>>): List<String>? {
         if (!ensure()) return null
         val engine = jni ?: return null
-        val input = toScribeStrokes(strokes)
+        val density = context.resources.displayMetrics.density
+        val input = toScribeStrokes(strokes, density)
         if (input.isEmpty()) return null
-        val ctx = ScribeRecognizerJNI.ScribeContext().apply { scaledHandwritingSlop = 8 }
+        val ctx = ScribeRecognizerJNI.ScribeContext().apply { scaledHandwritingSlop = (2 * density).toInt().coerceAtLeast(2) }
         val result = engine.callNativeRecognizer(handle, input, ctx) ?: return null
         val out = LinkedHashSet<String>()
         for (candidate in result.candidates) {
@@ -37,6 +38,7 @@ internal class GboardScribe(private val context: Context) {
             }
             if (out.size >= MAX_CANDIDATES) break
         }
+        Log.d(TAG, "scribe candidates=${out.joinToString("")}")
         return out.toList().ifEmpty { null }
     }
 
@@ -109,14 +111,17 @@ internal class GboardScribe(private val context: Context) {
         private const val STROKE_GAP_MS = 120f
         private const val PRESSURE = 1.0f
 
-        /** Feelime 只有 [x,y]：补合成时间（点间 10ms、笔间 120ms）与恒定压力，得到 [笔][点][x,y,t,p]。 */
-        fun toScribeStrokes(strokes: List<List<HandwritingInk.InkPoint>>): Array<Array<FloatArray>> {
+        /** Feelime 只有 [x,y]（CSS px，按 scale=密度放大成 Gboard 用的物理像素）：补合成时间（点间 10ms、笔间 120ms）与恒定压力，得到 [笔][点][x,y,t,p]。 */
+        fun toScribeStrokes(
+            strokes: List<List<HandwritingInk.InkPoint>>,
+            scale: Float = 1f,
+        ): Array<Array<FloatArray>> {
             var t = 0f
             return Array(strokes.size) { s ->
                 val stroke = strokes[s]
                 val out = Array(stroke.size) { i ->
                     val p = stroke[i]
-                    floatArrayOf(p.x, p.y, t + i * POINT_DT_MS, PRESSURE)
+                    floatArrayOf(p.x * scale, p.y * scale, t + i * POINT_DT_MS, PRESSURE)
                 }
                 t += stroke.size * POINT_DT_MS + STROKE_GAP_MS
                 out
