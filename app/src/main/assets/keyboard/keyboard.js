@@ -3016,6 +3016,9 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // 重绘时无可清项。
             this.cancelTouches();
             if (layoutName === 'handwriting') {
+                // 数字/符号/表情层开着时进手写：手写面板在 qwerty 层里，不切回去
+                // 就只会触发键盘增高、看不到手写。
+                if (this.keyLayer && this.keyLayer !== 'letters') this.showKeyLayer('letters');
                 this.t9SymBar = false;
                 if (!this.composing) this.setToolbarYield(this.barWordsActive());
                 return this.renderHandwriting();
