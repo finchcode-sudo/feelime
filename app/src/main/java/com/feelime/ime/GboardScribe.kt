@@ -21,19 +21,23 @@ internal class GboardScribe(private val context: Context) {
     private var handle = 0L
     private var attempted = false
 
-    /** 返回 Scribe 识别结果文本（可能为空串→null）；引擎不可用返回 null。 */
-    fun recognize(strokes: List<List<HandwritingInk.InkPoint>>): String? {
+    /** 返回 Scribe 的全部候选（按引擎顺序、去重、最多 [MAX_CANDIDATES] 个）；引擎不可用/无结果返回 null。 */
+    fun recognize(strokes: List<List<HandwritingInk.InkPoint>>): List<String>? {
         if (!ensure()) return null
         val engine = jni ?: return null
         val input = toScribeStrokes(strokes)
         if (input.isEmpty()) return null
         val ctx = ScribeRecognizerJNI.ScribeContext().apply { scaledHandwritingSlop = 8 }
         val result = engine.callNativeRecognizer(handle, input, ctx) ?: return null
+        val out = LinkedHashSet<String>()
         for (candidate in result.candidates) {
-            val text = candidate.text?.results?.firstOrNull { it.isNotEmpty() }
-            if (text != null) return text
+            for (text in candidate.text?.results.orEmpty()) {
+                if (!text.isNullOrEmpty()) out.add(text)
+                if (out.size >= MAX_CANDIDATES) break
+            }
+            if (out.size >= MAX_CANDIDATES) break
         }
-        return null
+        return out.toList().ifEmpty { null }
     }
 
     fun release() {
@@ -100,6 +104,7 @@ internal class GboardScribe(private val context: Context) {
             GESTURE_RECOSPEC, GESTURE_LSTM, WRITING_RECOSPEC, WRITING_LSTM,
             WRITING_FST, WRITING_SEG, CONFIDENCE,
         )
+        private const val MAX_CANDIDATES = 12
         private const val POINT_DT_MS = 10f
         private const val STROKE_GAP_MS = 120f
         private const val PRESSURE = 1.0f
@@ -118,10 +123,13 @@ internal class GboardScribe(private val context: Context) {
             }
         }
 
-        /** Scribe 结果置顶，其后接原候选，去重。 */
-        fun merge(scribe: String?, original: List<InkCandidate>): List<InkCandidate> {
+        /** Scribe 全部候选置顶（保序），其后接原候选，去重。 */
+        fun merge(scribe: List<String>?, original: List<InkCandidate>): List<InkCandidate> {
             if (scribe.isNullOrEmpty()) return original
-            return listOf(InkCandidate(scribe, 1f)) + original.filter { it.text != scribe }
+            val top = scribe.distinct()
+            val seen = top.toSet()
+            return top.mapIndexed { i, t -> InkCandidate(t, 1f - i * 0.01f) } +
+                original.filter { it.text !in seen }
         }
     }
 }

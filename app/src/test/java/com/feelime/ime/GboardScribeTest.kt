@@ -19,8 +19,9 @@ class GboardScribeTest {
 
     @Test
     fun mergePutsScribeFirstAndDedups() {
-        val merged = GboardScribe.merge("好", listOf(InkCandidate("女", 0.5f), InkCandidate("好", 0.4f)))
+        val merged = GboardScribe.merge(listOf("好"), listOf(InkCandidate("女", 0.5f), InkCandidate("好", 0.4f)))
         assertEquals(listOf("好", "女"), merged.map { it.text })
+        assertEquals(listOf("孒", "子", "女"), GboardScribe.merge(listOf("孒", "子"), listOf(InkCandidate("女", 1f), InkCandidate("子", 1f))).map { it.text })
         assertEquals(listOf("女"), GboardScribe.merge(null, listOf(InkCandidate("女", 1f))).map { it.text })
     }
 }
