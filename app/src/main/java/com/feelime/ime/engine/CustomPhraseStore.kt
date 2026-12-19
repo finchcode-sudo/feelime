@@ -63,7 +63,8 @@ object CustomPhraseStore {
     // 32：builtin-words.tsv 新增「微扰理论」「晶胞」「亲核取代」「亲核加成」「亲电加成」。
     // 33：builtin-words.tsv 新增「哈密顿算符」。
     // 34：洪特…哈密顿算符这批只留全拼码，去掉简拼（简拼/T9 数字会顶掉嗯 en 等常用字）。
-    private const val DERIVE_VERSION = 34
+    // 35：builtin-words.tsv 新增单字「孒」（jue，词库里词频为 0 排在末尾翻不到；只落全拼码，不带简拼）。
+    private const val DERIVE_VERSION = 35
 
     private const val T9_DIGITS = "22233344455566677778889999"
 
