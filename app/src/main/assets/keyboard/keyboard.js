@@ -334,7 +334,7 @@
         });
     }
 
-    const KEYBOARD_VERSION = '3.73.61';
+    const KEYBOARD_VERSION = '3.73.68';
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
     // 新视图忘了关所有人就叠加。现在：新视图在此登记一次（怎么判开、
@@ -8813,7 +8813,12 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
             // padding-bottom owns it); the row budget excludes it so rows
             // keep their height and the strip stays blank (mode-fallback §3).
             const pad = this.bottomPadPx();
-            const available = Math.max(0, total - safe - pad);
+            // 横屏悬浮卡的 CSS 是固定 padding:4px，不吃手势条安全区/底部留白；
+            // 行高预算若仍扣掉它们，行高偏小，九键/数字/表情这类定高网格
+            // （align-content:end）会在顶部多出一截空白（qwerty 行会自己撑满，
+            // 所以看不出来）。悬浮态预算与卡片真实内边距对齐。
+            const floating = document.body.classList.contains('kb-float');
+            const available = Math.max(0, total - (floating ? 0 : safe + pad));
             const root = document.documentElement;
             if (root && root.style && typeof root.style.setProperty === 'function') {
                 root.style.setProperty('--kb-bottom-pad', pad + 'px');
