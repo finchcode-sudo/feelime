@@ -334,7 +334,7 @@
         });
     }
 
-    const KEYBOARD_VERSION = '3.73.68';
+    const KEYBOARD_VERSION = '3.73.69';
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
     // 新视图忘了关所有人就叠加。现在：新视图在此登记一次（怎么判开、
@@ -481,7 +481,6 @@ const TOOL_CATALOG = {
     ctrl: 'ctrlTool',
     ime: 'imeSwitchButton',
     clipboard: 'clipboardButton',
-    favorites: 'favoritesButton',
     mic: 'mic',
     // 开关型/动作型工具：默认不上栏，只待在编辑仓库里由用户添加（动态创建）。
     // setup 是静态元素（index.html 里的 fullSetupButton），其余动态创建。
@@ -505,7 +504,7 @@ const TOOL_CATALOG = {
     // 遍历的是本目录——池里那颗点不动也拖不了（真机实录）。
     custom: 'toolCustom',
 };
-const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites', 'mic'] };
+const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'mic'] };
     const MIN_NATIVE_API = 1;
     const REQUIRED_CAPABILITIES = [
         'candidate-revision-v1',
@@ -8214,6 +8213,10 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'favorites
         applyToolbarLayoutValue(raw) {
             let parsed = null;
             try { parsed = JSON.parse(raw); } catch (error) { parsed = null; }
+            // 五角星入口已从工具栏移除（常用语仍从剪贴板面板的「常用语」页进入）：
+            // 旧版已存布局里的 favorites 先剔除再校验，免得整份布局被当成非法丢弃。
+            const strip = arr => Array.isArray(arr) ? arr.filter(id => id !== 'favorites') : arr;
+            if (parsed) { parsed.left = strip(parsed.left); parsed.right = strip(parsed.right); }
             const valid = arr => Array.isArray(arr) && arr.length <= 4
                 && arr.every(id => typeof id === 'string' && id in TOOL_CATALOG)
                 && new Set(arr).size === arr.length;

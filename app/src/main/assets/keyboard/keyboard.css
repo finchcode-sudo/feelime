@@ -3371,3 +3371,7 @@ body.landscape #phraseCard .pc-input { grid-column: 1 / 3; }
 #keyPopupInner.kp-cross .kp-b1 { grid-area: 2 / 1; }
 #keyPopupInner.kp-cross .kp-bc { grid-area: 2 / 2; }
 #keyPopupInner.kp-cross .kp-b3 { grid-area: 2 / 3; }
+
+/* 工具栏不再提供五角星（常用语）入口——常用语从剪贴板面板的「常用语」页进入。
+ * 按钮 DOM 与面板逻辑保留，只是栏上和编辑仓库里都不显示。 */
+#favoritesButton { display: none !important; }

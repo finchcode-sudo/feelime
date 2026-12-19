@@ -3855,19 +3855,19 @@ test('resetToHome cancels toolbar edit (hide-path rollback, nothing saved)', {si
     const w = fresh();
     w.hello({});
     const state = w.context.window.Feelime.debugState;
-    // 进编辑态（长按 mic 入口），× 掉 favorites。
+    // 进编辑态（长按 mic 入口），× 掉 clipboard。
     w.touchDown(w.$('mic'));
     w.clock.advance(400);
     assert(w.document.body.classList.contains('toolbar-edit'), 'edit mode on');
-    const fav = w.$('favoritesButton');
-    const x = fav.children.find(c => c.className === 'tool-x');
+    const clip = w.$('clipboardButton');
+    const x = clip.children.find(c => c.className === 'tool-x');
     w.touchDown(x);
     w.touchUp(x);
-    equal(state().toolbarRight.join(','), 'clipboard,mic', 'favorites removed');
+    equal(state().toolbarRight.join(','), 'mic', 'clipboard removed');
     // 收起键盘等价路径：resetToHome 必须按「取消」回退，不落盘。
     w.context.window.Feelime.resetToHome();
     assert(!w.document.body.classList.contains('toolbar-edit'), 'edit class gone');
-    equal(state().toolbarRight.join(','), 'clipboard,favorites,mic',
+    equal(state().toolbarRight.join(','), 'clipboard,mic',
         'snapshot restored');
     equal(w.native.of('setQuickPref').filter(c => c.args[0] === 'toolbarLayout').length,
         0, 'nothing saved on rollback');
@@ -5022,7 +5022,7 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
     equal(w.document.body.className.includes('toolbar-edit'), true, 'body edit class');
     equal(w.$('toolbarEditor').hidden, false, 'editor section visible');
 
-    // 默认 5 个工具全在栏上（left=[ctrl,ime] right=[clipboard,favorites,mic]）；
+    // 默认 4 个工具全在栏上（left=[ctrl,ime] right=[clipboard,mic]；五角星入口已移除）；
     // 仓库里是 8 个默认不上栏的开关型/动作型工具（动态创建）。
     equal(w.$('toolbarEditorGrid').children.length, 12, 'pool starts with the 12 extra tools (手写 + #33-1 gear + #39-10 edit + #39-12 custom + 离线翻译)');
     ['toolTheme', 'toolVibrate', 'toolSound', 'toolAssoc', 'toolOneHand',
@@ -5035,13 +5035,13 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
     w.tap(w.$('mic'));
     equal(w.native.of('startVoice').length, voiceBefore, 'edit mode swallows tool taps');
 
-    // × 移除：favorites 从栏上掉进仓库。
-    const fav = w.$('favoritesButton');
+    // × 移除：clipboard 从栏上掉进仓库。
+    const fav = w.$('clipboardButton');
     const x = fav.children.find(c => c.className === 'tool-x');
     assert(x, '× badge exists on tool');
     w.touchDown(x);
     w.touchUp(x);
-    equal(kb().toolbarRight.join(','), 'clipboard,mic', '× removes favorites from right group');
+    equal(kb().toolbarRight.join(','), 'mic', '× removes clipboard from right group');
     equal(w.$('toolbarEditorGrid').children.length, 13, 'removed tool joins the 11 extra tools');
 
     // 点仓库里的 favorites 加回（right 组未满 → 追加到队尾）。
@@ -5054,20 +5054,20 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
     // touchend 通道（添加）必须继续工作。
     w.touchDown(fav);
     w.touchUp(fav);
-    equal(kb().toolbarRight.join(','), 'clipboard,mic,favorites', 'pool tap appends to right group');
+    equal(kb().toolbarRight.join(','), 'mic,clipboard', 'pool tap appends to right group');
     equal(w.$('toolbarEditorGrid').children.length, 12, 'pool back to the 11 extra tools');
 
     // #39-12：池里的定制按键必须能上栏——TOOL_CATALOG 漏登记时按钮
     // 照样创建，但接线循环遍历目录，池里那颗点不动（真机实录）。
     w.touchDown(w.$('toolCustom'));
     w.touchUp(w.$('toolCustom'));
-    equal(kb().toolbarRight.join(','), 'clipboard,mic,favorites,custom',
+    equal(kb().toolbarRight.join(','), 'mic,clipboard,custom',
         'pool tap lands custom on the right group');
     equal(w.$('toolCustom').children.some(c => c.className === 'tool-x'),
         true, 'cataloged custom carries the × badge');
     w.touchDown(w.$('toolCustom').children.find(c => c.className === 'tool-x'));
     w.touchUp(w.$('toolCustom').children.find(c => c.className === 'tool-x'));
-    equal(kb().toolbarRight.join(','), 'clipboard,mic,favorites',
+    equal(kb().toolbarRight.join(','), 'mic,clipboard',
         '× puts custom back in the pool');
 
     // 「完成」退出并持久化。
@@ -5075,7 +5075,7 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
     equal(kb().toolbarEdit, false, 'done exits edit mode');
     const saved = w.native.of('setQuickPref').filter(c => c.args[0] === 'toolbarLayout');
     equal(saved.length, 1, 'layout saved once on done');
-    equal(saved[0].args[1], JSON.stringify({ left: ['ctrl', 'ime'], right: ['clipboard', 'mic', 'favorites'] }),
+    equal(saved[0].args[1], JSON.stringify({ left: ['ctrl', 'ime'], right: ['mic', 'clipboard'] }),
         'layout payload matches groups');
 
     // 退出后原功能恢复。
@@ -5087,16 +5087,16 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
     w.clock.advance(400);
     w.touchUp(w.$('mic'));
     const xOf = id => w.$(id).children.find(c => c.className === 'tool-x');
-    w.touchDown(xOf('favoritesButton'));
-    w.touchUp(xOf('favoritesButton'));
+    w.touchDown(xOf('clipboardButton'));
+    w.touchUp(xOf('clipboardButton'));
     w.touchDown(xOf('mic'));
     w.touchUp(xOf('mic'));
-    equal(kb().toolbarRight.join(','), 'clipboard', 'two removals land both in the pool');
+    equal(kb().toolbarRight.join(','), '', 'two removals land both in the pool');
     equal(w.$('toolbarEditorGrid').children.length, 14,
         'pool holds both removed tools + 11 extra tools (no innerHTML wipe)');
     w.tap(w.$('toolbarEditCancel'));
     equal(kb().toolbarLeft.join(','), 'ctrl,ime', 'cancel restores left snapshot');
-    equal(kb().toolbarRight.join(','), 'clipboard,mic,favorites', 'cancel restores right snapshot');
+    equal(kb().toolbarRight.join(','), 'mic,clipboard', 'cancel restores right snapshot');
     equal(w.$('toolbarEditorGrid').children.length, 12,
         'pool drains back to the 11 extra tools after cancel');
     equal(w.native.of('setQuickPref').filter(c => c.args[0] === 'toolbarLayout').length, 1,
@@ -5107,7 +5107,7 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
     w.touchDown(w.$('mic'));
     w.clock.advance(400);
     w.touchUp(w.$('mic'));
-    ['favoritesButton', 'mic', 'clipboardButton', 'ctrlTool', 'imeSwitchButton']
+    ['mic', 'clipboardButton', 'ctrlTool', 'imeSwitchButton']
         .forEach(id => {
             const x = xOf(id);
             assert(x, '× exists on ' + id);
@@ -5115,7 +5115,7 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
             w.touchUp(x);
         });
     equal(kb().toolbarLeft.length + kb().toolbarRight.length, 0, 'bar fully stripped');
-    equal(w.$('toolbarEditorGrid').children.length, 17, 'all seventeen tools in the pool (#33-1 gear + #39-10 edit + #39-12 custom + 离线翻译)');
+    equal(w.$('toolbarEditorGrid').children.length, 16, 'all sixteen tools in the pool (#33-1 gear + #39-10 edit + #39-12 custom + 离线翻译)');
     w.tap(w.$('toolbarEditDone'));
     equal(kb().toolbarEdit, false, 'empty layout saves fine');
     w.touchDown(w.$('candidateBar'));
@@ -5157,7 +5157,7 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
     w.clock.advance(400);
     w.touchUp(w.$('candidateBar'));
     equal(kb().toolbarEdit, true, 're-enter edit mode');
-    ['clipboardButton', 'favoritesButton', 'mic', 'imeSwitchButton']
+    ['clipboardButton', 'toolTheme', 'mic', 'imeSwitchButton']
         .forEach(id => w.tap(w.$(id)));
     equal(kb().toolbarRight.length, 4, 'right group filled to 4');
     equal(kb().toolbarLeft.join(','), 'ime', 'right full: ime overflows into the left group');
@@ -5168,7 +5168,7 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
     equal(st.toolbarRight.includes('ime'), true, 'ime lands in the right group');
     equal(st.toolbarLeft.length, 1, 'left group keeps one (the displaced tool)');
     equal(st.toolbarLeft.length + st.toolbarRight.length, 5, 'no tool lost in the swap');
-    equal(poolNow.children.length, 12, 'pool back to the extra tools only');
+    equal(poolNow.children.length, 11, 'pool back to the extra tools only');
     w.tap(w.$('toolbarEditCancel'));
 });
 
@@ -5180,10 +5180,10 @@ test('toolbar edit: capacity rejection toast fires at the real cap (issue #47)',
     w.clock.advance(400);
     w.touchUp(w.$('mic'));
     equal(kb().toolbarEdit, true, 'edit mode on');
-    // fake DOM 里 clientWidth=0 → toolbarCapacity 放宽到 8：默认 5 颗，
-    // 仓库点 3 颗到 8，第 4 颗触顶被拒。候选词与工具栏互斥（让位），
+    // fake DOM 里 clientWidth=0 → toolbarCapacity 放宽到 8：默认 4 颗，
+    // 仓库点 4 颗到 8，第 5 颗触顶被拒。候选词与工具栏互斥（让位），
     // 容量只扣 F 与收起键——不存在「给候选留底」的扣减（#47 复盘）。
-    ['toolTheme', 'toolVibrate', 'toolSound'].forEach(id => {
+    ['toolTheme', 'toolVibrate', 'toolSound', 'toolOneHand'].forEach(id => {
         w.touchDown(w.$(id));
         w.touchUp(w.$(id));
     });
@@ -5203,10 +5203,10 @@ test('toolbar audit: a lost tool is forced back into the pool (issue #15)', {sin
     const kb = w.context.window.Feelime;
 
     // 场景 A:配置在栏上、DOM 被摘掉 → audit 重新插桩回栏上。
-    const fav = w.$('favoritesButton');
+    const fav = w.$('imeSwitchButton');
     fav.remove();
     kb.toolbarAudit();
-    equal(!!w.$('favoritesButton').closest('#candidateBar'), true,
+    equal(!!w.$('imeSwitchButton').closest('#candidateBar'), true,
         'listed tool is re-anchored into the bar');
 
     // 场景 B:DOM 在条上、数组没有(孤儿)→ 回仓库。
@@ -5225,7 +5225,7 @@ test('toolbar audit: a lost tool is forced back into the pool (issue #15)', {sin
     equal(theme.hidden, false, 'pool tools are always visible');
 
     // 兜底完整性:13 颗工具此刻都能在 bar 或 pool 找到。
-    const all = ['ctrlTool','imeSwitchButton','clipboardButton','favoritesButton','mic',
+    const all = ['ctrlTool','imeSwitchButton','clipboardButton','mic',
         'toolTheme','toolVibrate','toolSound','toolAssoc','toolOneHand',
         'toolNumpad','toolEmoji','editTool'];
     const lost = all.filter(id => {
@@ -9272,7 +9272,7 @@ test('handwriting: the recognizeInk payload carries the smoothed stroke', {since
 test('handwriting: candidates take the whole bar while the toolbar yields (wetype mutex)', {since: '3.59.0'}, () => {
     const world = handwritingWorld();
     const tools = ['setupButton', 'ctrlTool', 'imeSwitchButton', 'clipboardButton',
-        'favoritesButton', 'mic'];
+        'mic'];
     inkStroke(world, [[20, 20], [40, 24], [60, 30]]);
     world.clock.advance(600);
     world.context.window.Feelime.onInkCandidates({
