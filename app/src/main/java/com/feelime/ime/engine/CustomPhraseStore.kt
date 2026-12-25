@@ -71,7 +71,8 @@ object CustomPhraseStore {
     // 40：批量新增人名（只落全拼码）。
     // 41：新增诗词分句表 poem-lines.tsv。
     // 42：新增「张耒」。
-    private const val DERIVE_VERSION = 42
+    // 43：新增唐宋诗人词人名 poet-names.tsv。
+    private const val DERIVE_VERSION = 43
 
     private const val T9_DIGITS = "22233344455566677778889999"
 
@@ -87,14 +88,14 @@ object CustomPhraseStore {
     private fun bundledWords(context: Context): List<Pair<String, String>> = try {
         context.assets.open("builtin-words.tsv").bufferedReader(Charsets.UTF_8).use {
             DictYamlImporter.parse(it).items
-        } + poemLines(context)
+        } + tsvLines(context, "poem-lines.tsv") + tsvLines(context, "poet-names.tsv")
     } catch (_: Exception) {
         emptyList()
     }
 
-    /** 诗词分句表（「句<TAB>全拼码」）。条数超过导入上限，直接按行读。 */
-    private fun poemLines(context: Context): List<Pair<String, String>> =
-        context.assets.open("poem-lines.tsv").bufferedReader(Charsets.UTF_8).useLines { lines ->
+    /** 诗词分句/诗人名表（「词<TAB>全拼码」）。条数超过导入上限，直接按行读。 */
+    private fun tsvLines(context: Context, asset: String): List<Pair<String, String>> =
+        context.assets.open(asset).bufferedReader(Charsets.UTF_8).useLines { lines ->
             lines.filter { !it.startsWith("#") && '\t' in it }
                 .map { it.substringBefore('\t') to it.substringAfter('\t') }
                 .toList()
