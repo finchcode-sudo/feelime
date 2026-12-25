@@ -134,13 +134,12 @@ class RimeTextEngine(
                 // shownCandidates is cleared whenever the preedit changes, so
                 // a stale id from another composition misses the map anyway.
                 // 内存表候选不在引擎里：清掉组合，直接上屏。
-                lastState.candidates.firstOrNull {
-                    it.id == command.candidateId && it.id.startsWith(EXTRA_ID)
-                }?.let { extra ->
+                // 不能查 lastState：候选栏自动翻页后它只剩下一页的内容。
+                shownExtras[command.candidateId]?.let { text ->
                     NativeSmoke.rimeProcessKey(session, ESCAPE, 0)
                     lastState = parseState()
                     page = 0
-                    emit(event(Phase.READY, lastState.copy(commit = extra.text)))
+                    emit(event(Phase.READY, lastState.copy(commit = text)))
                     return@synchronized
                 }
                 val target = shownCandidates[command.candidateId]
@@ -288,6 +287,7 @@ class RimeTextEngine(
      */
     private var shownCandidates: Map<String, Pair<Int, Int>> = emptyMap()
     private var shownPreedit: String? = null
+    private var shownExtras: Map<String, String> = emptyMap()
 
     private fun stateEvent(): EngineEvent {
         val committed = commitHarvest()
@@ -321,6 +321,7 @@ class RimeTextEngine(
         }
         if (preedit != shownPreedit) {
             shownCandidates = emptyMap()
+            shownExtras = emptyMap()
             shownPreedit = preedit
         }
         val candidates = json.optString("candidates").lineSequence()
@@ -349,6 +350,7 @@ class RimeTextEngine(
             // 桥只放行十六进制和冒号（FeelimeService.chooseCandidate），id 里不能带汉字。
             .map { Candidate(EXTRA_ID + Integer.toHexString(it.hashCode()), it) }
         if (extras.isEmpty()) return list
+        shownExtras = shownExtras + extras.associate { it.id to it.text }
         val (near, far) = extras.partition { ExtraWords.isNear(it.text) }
         val out = list.take(1) + near + list.drop(1)
         val at = minOf(SHORT_NAME_POSITION, out.size)
