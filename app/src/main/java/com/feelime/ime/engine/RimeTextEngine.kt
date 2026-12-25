@@ -341,14 +341,18 @@ class RimeTextEngine(
         )
     }
 
-    /** 诗人名、诗句插在引擎首选之后（空格仍上屏首选）。 */
+    /** 内存表候选插在引擎首选之后（空格仍上屏首选）；短人名排到第 7 位起。 */
     private fun withExtras(list: List<Candidate>, preedit: String): List<Candidate> {
         val shown = list.mapTo(HashSet()) { it.text }
         val extras = ExtraWords.lookup(preedit, "t9" in schemaId)
             .filter { it !in shown }
             // 桥只放行十六进制和冒号（FeelimeService.chooseCandidate），id 里不能带汉字。
             .map { Candidate(EXTRA_ID + Integer.toHexString(it.hashCode()), it) }
-        return if (extras.isEmpty()) list else list.take(1) + extras + list.drop(1)
+        if (extras.isEmpty()) return list
+        val (near, far) = extras.partition { ExtraWords.isNear(it.text) }
+        val out = list.take(1) + near + list.drop(1)
+        val at = minOf(SHORT_NAME_POSITION, out.size)
+        return out.subList(0, at) + far + out.subList(at, out.size)
     }
 
     override fun closeNative() {
@@ -373,6 +377,7 @@ class RimeTextEngine(
         private const val DOWN = 0xff54 // XK_Down (selector: next candidate)
 
         private const val EXTRA_ID = "ee:e:"
+        private const val SHORT_NAME_POSITION = 6
         private const val SHIFT_MASK = 1 // kShiftMask
         private val gate = Any()
         @Volatile private var globallyInitialized = false

@@ -9,6 +9,11 @@ import android.content.Context
 internal object ExtraWords {
     @Volatile private var index: Map<String, List<Pair<String, String>>> = emptyMap()
 
+    /** 点名词（extra-first.tsv）：靠前放；其余短人名靠后，不挤常用词。 */
+    @Volatile private var first: Set<String> = emptySet()
+
+    fun isNear(word: String) = word.length >= 4 || word in first
+
     fun load(context: Context) {
         if (index.isNotEmpty()) return
         val app = context.applicationContext
@@ -18,12 +23,14 @@ internal object ExtraWords {
     private fun read(context: Context): Map<String, List<Pair<String, String>>> =
         runCatching {
             val out = HashMap<String, MutableList<Pair<String, String>>>()
-            for (asset in listOf("poet-names.tsv", "poem-lines.tsv")) {
+            for (asset in listOf("extra-first.tsv", "poet-names.tsv", "poem-lines.tsv")) {
                 context.assets.open(asset).bufferedReader(Charsets.UTF_8).useLines { lines ->
                     for (line in lines) {
                         if (line.startsWith("#") || '\t' !in line) continue
                         val code = line.substringAfter('\t')
-                        out.getOrPut(digits(code)) { ArrayList(1) }.add(line.substringBefore('\t') to code)
+                        val word = line.substringBefore('\t')
+                        if (asset == "extra-first.tsv") first = first + word
+                        out.getOrPut(digits(code)) { ArrayList(1) }.add(word to code)
                     }
                 }
             }
