@@ -5799,8 +5799,8 @@ test('quick tiles: cycle tiles rotate steps and apply locally', {since: '3.38.0'
     world.tap(world.tile('滑动选字'));
     equal(lastPref(), 'popupSnap=2', 'snap 标准 → 紧');
     world.tap(world.tile('底部留白'));
-    equal(lastPref(), 'bottomPad=12', 'pad steps 0 → 12');
-    equal(world.document.documentElement.style.getPropertyValue('--kb-bottom-pad').trim(), '12px',
+    equal(lastPref(), 'bottomPad=6', 'pad steps 0 → 6');
+    equal(world.document.documentElement.style.getPropertyValue('--kb-bottom-pad').trim(), '6px',
         'pad applied to the view budget');
     // 3.60.0 起双拼方案/界面语言 tile 撤下（低频，设置页可调）。
     if (!verAtLeast(KEYBOARD_VERSION, '3.60.0')) {

@@ -77,7 +77,7 @@ const val PREF_BOTTOM_PAD_DP = "bottom_pad_dp"
 // 保留作迁移默认源——新键缺省时回落旧值，用户改任一方向后开始分叉。
 const val PREF_BOTTOM_PAD_DP_PORTRAIT = "bottom_pad_dp_portrait"
 const val PREF_BOTTOM_PAD_DP_LANDSCAPE = "bottom_pad_dp_landscape"
-val BOTTOM_PAD_STEPS = intArrayOf(0, 12, 24, 36, 48)
+val BOTTOM_PAD_STEPS = intArrayOf(0, 6, 12, 24, 36, 48)
 const val PREF_FEEL_SCRUB_SPEED = "feel_scrub_speed"
 const val PREF_FEEL_HOLD_MS = "feel_hold_ms"
 val FEEL_HOLD_STEPS = intArrayOf(200, 300, 350, 450, 600)
@@ -426,8 +426,8 @@ fun readBottomPadDp(context: Context): Int =
 
 private fun readBottomPadDpForKey(context: Context, key: String): Int {
     val prefs = context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
-    // 竖屏默认抬高 24dp；手动设过的值照旧。
-    val fallback = if (key == PREF_BOTTOM_PAD_DP_PORTRAIT) 24 else 0
+    // 竖屏默认抬高 6dp；手动设过的值照旧。
+    val fallback = if (key == PREF_BOTTOM_PAD_DP_PORTRAIT) 6 else 0
     val legacy = prefs.getInt(PREF_BOTTOM_PAD_DP, fallback)
         .takeIf { it in BOTTOM_PAD_STEPS } ?: fallback
     return prefs.getInt(key, Int.MIN_VALUE)
