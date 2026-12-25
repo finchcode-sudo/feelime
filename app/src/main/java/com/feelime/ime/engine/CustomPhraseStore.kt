@@ -66,7 +66,8 @@ object CustomPhraseStore {
     // 35：builtin-words.tsv 新增单字「孒」（jue，词库里词频为 0 排在末尾翻不到；只落全拼码，不带简拼）。
     // 36：builtin-words.tsv 批量新增人名（只落全拼码，展示时排第 2 位）。
     // 37：人名里的假名/日文汉字改为中文写法。
-    private const val DERIVE_VERSION = 37
+    // 38：新增「石川澪」。
+    private const val DERIVE_VERSION = 38
 
     private const val T9_DIGITS = "22233344455566677778889999"
 

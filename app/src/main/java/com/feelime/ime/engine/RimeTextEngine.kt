@@ -381,7 +381,7 @@ class RimeTextEngine(
             "楪可怜", "渡部穗乃", "稻森雅", "都月琉衣纱", "二阶堂梦", "枫富爱",
             "枫花恋", "宫下玲奈", "广濑奈奈美", "根尾朱里",
             "绀野光", "惠理", "藤浦惠", "黑岛玲衣", "黑川堇",
-            "井上遥香", "加藤椿", "姬咲华",
+            "井上遥香", "加藤椿", "姬咲华", "石川澪",
         )
 
         private fun isDemoted(word: String) = word in RARE_WORDS || word in SECOND_WORDS
