@@ -69,7 +69,8 @@ object CustomPhraseStore {
     // 38：新增「石川澪」。
     // 39：撤掉「孒」，生僻字不进内置词表。
     // 40：批量新增人名（只落全拼码）。
-    private const val DERIVE_VERSION = 40
+    // 41：新增诗词分句表 poem-lines.tsv。
+    private const val DERIVE_VERSION = 41
 
     private const val T9_DIGITS = "22233344455566677778889999"
 
@@ -85,10 +86,18 @@ object CustomPhraseStore {
     private fun bundledWords(context: Context): List<Pair<String, String>> = try {
         context.assets.open("builtin-words.tsv").bufferedReader(Charsets.UTF_8).use {
             DictYamlImporter.parse(it).items
-        }
+        } + poemLines(context)
     } catch (_: Exception) {
         emptyList()
     }
+
+    /** 诗词分句表（「句<TAB>全拼码」）。条数超过导入上限，直接按行读。 */
+    private fun poemLines(context: Context): List<Pair<String, String>> =
+        context.assets.open("poem-lines.tsv").bufferedReader(Charsets.UTF_8).useLines { lines ->
+            lines.filter { !it.startsWith("#") && '\t' in it }
+                .map { it.substringBefore('\t') to it.substringAfter('\t') }
+                .toList()
+        }
 
     /** 预设符号词（issue #17 原始需求：箭头/对错/心星手势/动物/天象/
      * 性别符号；用户可在设置的三级页增删改）。 */
