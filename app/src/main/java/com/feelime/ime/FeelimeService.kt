@@ -3307,8 +3307,9 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
                 }
                 "bottomPad" -> {
                     val pad = value.toIntOrNull()
-                    if (pad == null || pad !in BOTTOM_PAD_STEPS) return@guarded
                     val landscape = isLandscapeNow()
+                    val steps = if (landscape) BOTTOM_PAD_STEPS else com.feelime.ime.BOTTOM_PAD_PORTRAIT_STEPS
+                    if (pad == null || pad !in steps) return@guarded
                     keyboardPrefs.edit().putInt(
                         if (landscape) PREF_BOTTOM_PAD_DP_LANDSCAPE else PREF_BOTTOM_PAD_DP_PORTRAIT,
                         pad,

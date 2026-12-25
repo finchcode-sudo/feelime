@@ -78,6 +78,8 @@ const val PREF_BOTTOM_PAD_DP = "bottom_pad_dp"
 const val PREF_BOTTOM_PAD_DP_PORTRAIT = "bottom_pad_dp_portrait"
 const val PREF_BOTTOM_PAD_DP_LANDSCAPE = "bottom_pad_dp_landscape"
 val BOTTOM_PAD_STEPS = intArrayOf(0, 6, 12, 24, 36, 48)
+/** 竖屏可选档位（横屏沿用 [BOTTOM_PAD_STEPS]）。 */
+val BOTTOM_PAD_PORTRAIT_STEPS = intArrayOf(6, 12, 24)
 const val PREF_FEEL_SCRUB_SPEED = "feel_scrub_speed"
 const val PREF_FEEL_HOLD_MS = "feel_hold_ms"
 val FEEL_HOLD_STEPS = intArrayOf(200, 300, 350, 450, 600)
@@ -428,10 +430,11 @@ private fun readBottomPadDpForKey(context: Context, key: String): Int {
     val prefs = context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
     // 竖屏默认抬高 6dp；手动设过的值照旧。
     val fallback = if (key == PREF_BOTTOM_PAD_DP_PORTRAIT) 6 else 0
+    val steps = if (key == PREF_BOTTOM_PAD_DP_PORTRAIT) BOTTOM_PAD_PORTRAIT_STEPS else BOTTOM_PAD_STEPS
     val legacy = prefs.getInt(PREF_BOTTOM_PAD_DP, fallback)
-        .takeIf { it in BOTTOM_PAD_STEPS } ?: fallback
+        .takeIf { it in steps } ?: fallback
     return prefs.getInt(key, Int.MIN_VALUE)
-        .takeIf { it in BOTTOM_PAD_STEPS } ?: legacy
+        .takeIf { it in steps } ?: legacy
 }
 
 fun readFeelScrubSpeed(context: Context): Int =
@@ -1370,7 +1373,8 @@ class SettingsBridge(
     }
 
     private fun setBottomPadFor(key: String, dp: Int, token: String) = guarded(token) {
-        if (dp !in BOTTOM_PAD_STEPS) {
+        val steps = if (key == PREF_BOTTOM_PAD_DP_PORTRAIT) BOTTOM_PAD_PORTRAIT_STEPS else BOTTOM_PAD_STEPS
+        if (dp !in steps) {
             pushEvent(
                 JSONObject()
                     .put("type", "bottomPadError")

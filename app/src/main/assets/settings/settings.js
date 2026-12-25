@@ -674,7 +674,7 @@ const I18N = {
         "input.feel.title": "键盘手感",
         "input.feel.badge": "微调",
 
-        "input.feel.padHint": "键盘下方的空白高度，0 保持贴底（终端场景），补偿全面屏手势条或系统元素。",
+        "input.feel.padHint": "键盘下方的空白高度，补偿全面屏手势条或系统元素。",
         "page.landscape": "横屏显示",
         "input.landscape.title": "横屏显示",
         "input.landscape.badge": "横屏",
@@ -1459,7 +1459,7 @@ const I18N = {
         "input.feel.title": "Keyboard feel",
         "input.feel.badge": "Tuning",
         "input.feel.pad": "Bottom padding",
-        "input.feel.padHint": "Blank strip under the keys; 0 keeps the keyboard flush with the screen (terminal use). Saved per orientation to compensate gesture bars or OEM IME buttons.",
+        "input.feel.padHint": "Blank strip under the keys. Saved per orientation to compensate gesture bars or OEM IME buttons.",
         "page.landscape": "Landscape display",
         "input.landscape.title": "Landscape display",
         "input.landscape.badge": "Landscape",
@@ -2301,7 +2301,7 @@ function renderFeel(state) {
         const text = String(value);
         if (allowed.includes(text) && document.activeElement !== node) node.value = text;
     };
-    setSelect("bottomPadPortrait", state.bottomPadPortrait ?? 0, ["0", "12", "24", "36", "48"]);
+    setSelect("bottomPadPortrait", state.bottomPadPortrait ?? 6, ["6", "12", "24"]);
     setSelect("bottomPadLandscape", state.bottomPadLandscape ?? 0, ["0", "12", "24", "36", "48"]);
     // #42 候选字号滑杆（80-150）：拖动中不被 state 回显打断；state
     //  未带该键时回落 100%（老 bridge 推送）。

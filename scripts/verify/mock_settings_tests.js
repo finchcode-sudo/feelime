@@ -1846,7 +1846,7 @@ test('feel card renders state values and commits each control with the token', (
 test('feel card defaults when state omits the values and never adopts off-whitelist ones', () => {
     const world = new SettingsWorld();
     world.push({ ...BASE_STATE });
-    equal(world.$('bottomPadPortrait').value, '0', 'portrait pad default 0');
+    equal(world.$('bottomPadPortrait').value, '6', 'portrait pad default 6');
     equal(world.$('bottomPadLandscape').value, '0', 'landscape pad default 0');
     equal(world.$('holdMs').value, '350', 'hold default 350');
     equal(world.$('scrubSpeed').value, '3', 'scrub default 3x');
@@ -1854,7 +1854,7 @@ test('feel card defaults when state omits the values and never adopts off-whitel
     equal(world.$('candidateFont').value, '100', 'candidate font default 100% (#42 slider)');
     // Native validates too, but the page must not blindly mirror junk.
     world.push({ ...BASE_STATE, bottomPadPortrait: 7, bottomPadLandscape: 9, holdMs: 1234, scrubSpeed: 99, popupSnap: 9, candidateFont: 5 });
-    equal(world.$('bottomPadPortrait').value, '0', 'off-list portrait pad ignored');
+    equal(world.$('bottomPadPortrait').value, '6', 'off-list portrait pad ignored');
     equal(world.$('bottomPadLandscape').value, '0', 'off-list landscape pad ignored');
     equal(world.$('holdMs').value, '350', 'off-list hold ignored');
     equal(world.$('scrubSpeed').value, '3', 'off-list scrub ignored');
