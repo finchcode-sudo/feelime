@@ -4,14 +4,19 @@ import android.content.Context
 
 /**
  * 诗人名、诗句：量大，不进 custom_phrase（纯文本表，塞两万条打字会卡）。
- * 启动时读进内存，按 T9 数字码索引，打字时整串精确查一次。
+ * 启动时后台读进内存，按 T9 数字码索引，打字时整串精确查一次。
  */
 internal object ExtraWords {
     @Volatile private var index: Map<String, List<Pair<String, String>>> = emptyMap()
 
     fun load(context: Context) {
         if (index.isNotEmpty()) return
-        index = runCatching {
+        val app = context.applicationContext
+        Thread { index = read(app) }.start()
+    }
+
+    private fun read(context: Context): Map<String, List<Pair<String, String>>> =
+        runCatching {
             val out = HashMap<String, MutableList<Pair<String, String>>>()
             for (asset in listOf("poet-names.tsv", "poem-lines.tsv")) {
                 context.assets.open(asset).bufferedReader(Charsets.UTF_8).useLines { lines ->
@@ -24,7 +29,6 @@ internal object ExtraWords {
             }
             out
         }.getOrDefault(HashMap())
-    }
 
     /** [preedit] 是引擎回显的拼音；九宫格按数字匹配，其余按字母匹配。 */
     fun lookup(preedit: String, t9: Boolean): List<String> {
