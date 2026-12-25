@@ -346,7 +346,8 @@ class RimeTextEngine(
         val shown = list.mapTo(HashSet()) { it.text }
         val extras = ExtraWords.lookup(preedit, "t9" in schemaId)
             .filter { it !in shown }
-            .map { Candidate(EXTRA_ID + it, it) }
+            // 桥只放行十六进制和冒号（FeelimeService.chooseCandidate），id 里不能带汉字。
+            .map { Candidate(EXTRA_ID + Integer.toHexString(it.hashCode()), it) }
         return if (extras.isEmpty()) list else list.take(1) + extras + list.drop(1)
     }
 
@@ -371,7 +372,7 @@ class RimeTextEngine(
         private const val DELETE = 0xffff // XK_Delete
         private const val DOWN = 0xff54 // XK_Down (selector: next candidate)
 
-        private const val EXTRA_ID = "extra:"
+        private const val EXTRA_ID = "ee:e:"
         private const val SHIFT_MASK = 1 // kShiftMask
         private val gate = Any()
         @Volatile private var globallyInitialized = false
