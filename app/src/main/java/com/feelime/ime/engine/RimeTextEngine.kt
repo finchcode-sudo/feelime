@@ -284,14 +284,13 @@ class RimeTextEngine(
     private var shownCandidates: Map<String, Pair<Int, Int>> = emptyMap()
     private var shownPreedit: String? = null
 
-    /** 首页首个候选是生僻字时，把高亮下移一格。只在组合刚变化后调用一次。 */
+    /** 首页开头是靠后词时，把高亮下移到第一个常用词。只在组合刚变化后调用一次。 */
     private fun skipRareHighlight() {
         val json = JSONObject(NativeSmoke.rimeContext(session))
         if (json.optInt("pageNo", 0) != 0) return
         val values = json.optString("candidates").lineSequence().filter { it.isNotEmpty() }.toList()
-        if (values.size > 1 && values[0] in RARE_WORDS) {
-            NativeSmoke.rimeProcessKey(session, DOWN, 0)
-        }
+        val skip = values.indexOfFirst { !isDemoted(it) }
+        repeat(skip.coerceAtLeast(0)) { NativeSmoke.rimeProcessKey(session, DOWN, 0) }
     }
 
     private fun resetHighlight() {
@@ -374,12 +373,27 @@ class RimeTextEngine(
         /** 内置词表固定置顶，这些生僻字改排到常用字后面。 */
         private val RARE_WORDS = setOf("孒")
         private const val RARE_POSITION = 8
+        /** 内置人名：能打出来即可，排第 2 位。 */
+        private val SECOND_WORDS = setOf(
+            "奥田咲", "保坂衣里", "八掛海", "八蜜凛", "北川柚子", "坂咲美穂",
+            "柏木こなつ", "波多野结衣", "滨崎真绪", "白桃はな", "百田光希", "初川南",
+            "春阳モカ", "村上悠华", "纯白彩永", "雏乃花音", "大槻响", "大槻ひびき",
+            "楪可怜", "渡部ほの", "稻森雅", "都月琉衣纱", "二阶堂梦", "枫富爱",
+            "枫花恋", "宫下玲奈", "広瀬奈々美", "广濑奈奈美", "根尾朱里", "根尾あかり",
+            "绀野光", "惠理", "藤浦惠", "めぐり", "黑岛玲衣", "黑川堇",
+            "井上遥香", "加藤椿", "姬咲华",
+        )
+
+        private fun isDemoted(word: String) = word in RARE_WORDS || word in SECOND_WORDS
 
         internal fun <T> demoteRare(list: List<T>, text: (T) -> String): List<T> {
-            val (rare, common) = list.partition { text(it) in RARE_WORDS }
-            if (rare.isEmpty()) return list
-            val at = minOf(RARE_POSITION, common.size)
-            return common.subList(0, at) + rare + common.subList(at, common.size)
+            val (low, common) = list.partition { isDemoted(text(it)) }
+            if (low.isEmpty() || common.isEmpty()) return list
+            val (rare, second) = low.partition { text(it) in RARE_WORDS }
+            val out = common.toMutableList()
+            out.addAll(1, second)
+            out.addAll(minOf(RARE_POSITION, out.size), rare)
+            return out
         }
 
         private const val SHIFT_MASK = 1 // kShiftMask
