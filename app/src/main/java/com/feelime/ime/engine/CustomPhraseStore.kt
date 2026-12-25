@@ -72,7 +72,8 @@ object CustomPhraseStore {
     // 41：新增诗词分句表 poem-lines.tsv。
     // 42：新增「张耒」。
     // 43：新增唐宋诗人词人名 poet-names.tsv。
-    private const val DERIVE_VERSION = 43
+    // 44：新增「百里玄策」「云缨」。
+    private const val DERIVE_VERSION = 44
 
     private const val T9_DIGITS = "22233344455566677778889999"
 
