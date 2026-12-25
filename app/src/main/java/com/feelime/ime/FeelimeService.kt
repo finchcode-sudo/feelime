@@ -2623,7 +2623,7 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
             return
         }
         val before = connection
-            .getTextBeforeCursor(com.feelime.ime.engine.AssociationStore.MAX_SUFFIX, 0)
+            .getTextBeforeCursor(com.feelime.ime.engine.AssociationStore.MAX_LINE + 1, 0)
             ?.toString() ?: return
         pushAssoc(com.feelime.ime.engine.AssociationStore.next(applicationContext, before))
     }

@@ -23,6 +23,9 @@ object AssociationStore {
     private const val USER_SLOTS = 3
     /** 查询取的最长后缀字数；光标前文本刷新联想时按同值取样。 */
     const val MAX_SUFFIX = 4
+    /** 诗词上一句的最长字数（poem-next.tsv）。 */
+    const val MAX_LINE = 16
+    @Volatile private var poemTable: Map<String, String> = emptyMap()
     private const val MAX_HOPS = 8
 
     @Volatile private var table: Map<String, List<String>>? = null
@@ -44,6 +47,11 @@ object AssociationStore {
     private fun loadIntoCache(context: Context) {
         synchronized(this) {
             if (table != null) return
+            poemTable = runCatching {
+                context.assets.open("poem-next.tsv").bufferedReader(Charsets.UTF_8).useLines { lines ->
+                    lines.filter { '\t' in it }.associate { it.substringBefore('\t') to it.substringAfter('\t') }
+                }
+            }.getOrDefault(emptyMap())
             table = runCatching { parse(tableFile(context)) }.getOrNull().orEmpty()
             prefixTable = runCatching { parse(EngineDataStore.readyFile(context, PREFIX_PATH)) }
                 .getOrNull().orEmpty()
@@ -67,15 +75,26 @@ object AssociationStore {
         val bigram = longestSuffixHit(table.orEmpty(), committed)
         val completions = longestSuffixHit(prefixTable.orEmpty(), committed)
         val learned = UserAssocStore.suggest(context, committed)
-        if (completions.isEmpty() && learned.isEmpty()) return bigram
+        val verse = nextLine(committed)
+        if (completions.isEmpty() && learned.isEmpty() && verse == null) return bigram
         // 用户自己打过的在最前（次数多的靠前），再是词库前缀补全（操→作/控/场/纵），
         // 再接 bigram 的下一词，去重后截断。
         val merged = LinkedHashSet<String>()
+        verse?.let { merged.add(it) }
         learned.take(USER_SLOTS).forEach { merged.add(it) }
         val room = if (bigram.isEmpty()) MAX_HOPS else PREFIX_SLOTS
         completions.take(room).forEach { merged.add(it) }
         bigram.forEach { merged.add(it) }
         return merged.take(MAX_HOPS)
+    }
+
+    /** 光标前以某句诗词结尾（允许带标点）时给出下一句。 */
+    private fun nextLine(committed: String): String? {
+        val text = committed.trimEnd { !it.isLetterOrDigit() }
+        for (length in minOf(MAX_LINE, text.length) downTo 4) {
+            poemTable[text.substring(text.length - length)]?.let { return it }
+        }
+        return null
     }
 
     private fun longestSuffixHit(map: Map<String, List<String>>, committed: String): List<String> {
