@@ -426,8 +426,10 @@ fun readBottomPadDp(context: Context): Int =
 
 private fun readBottomPadDpForKey(context: Context, key: String): Int {
     val prefs = context.getSharedPreferences(KEYBOARD_PREFS_FILE, Context.MODE_PRIVATE)
-    val legacy = prefs.getInt(PREF_BOTTOM_PAD_DP, 0)
-        .takeIf { it in BOTTOM_PAD_STEPS } ?: 0
+    // 竖屏默认抬高 24dp；手动设过的值照旧。
+    val fallback = if (key == PREF_BOTTOM_PAD_DP_PORTRAIT) 24 else 0
+    val legacy = prefs.getInt(PREF_BOTTOM_PAD_DP, fallback)
+        .takeIf { it in BOTTOM_PAD_STEPS } ?: fallback
     return prefs.getInt(key, Int.MIN_VALUE)
         .takeIf { it in BOTTOM_PAD_STEPS } ?: legacy
 }
