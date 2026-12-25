@@ -20,6 +20,9 @@ class RimeTextEngine(
      *  closeNative 不得再拿它调 librime（地址可能被新 session 复用）。 */
     private var sessionEpoch = 0L
     private var page = 0
+    /** 选过的内存候选：下次排第一，空格/标点直接上它（绕过了 rime 用户词库）。 */
+    private val learned by lazy { appContext.getSharedPreferences("feelime_extra_learned", Context.MODE_PRIVATE) }
+    private var learnedTop: String? = null
     private var lastState = EngineState("", "", emptyList(), false, false, null)
 
     override fun startNative() {
@@ -59,14 +62,36 @@ class RimeTextEngine(
                         "rimeKeyOnDeadSession schema=$schemaId cmd=Key",
                     )
                 }
-                NativeSmoke.rimeProcessKey(session, command.unicodeScalar, command.modifiers)
-                page = 0
-                emit(stateEvent())
+                val top = learnedTop
+                val ch = command.unicodeScalar.toChar()
+                if (top != null && command.modifiers == 0 && ch.code in 33..126 &&
+                    !ch.isLetterOrDigit() && ch != '\''
+                ) {
+                    // 标点顶屏：上的是置顶词，不是 rime 的首选
+                    NativeSmoke.rimeProcessKey(session, ESCAPE, 0)
+                    NativeSmoke.rimeProcessKey(session, command.unicodeScalar, command.modifiers)
+                    val punct = commitHarvest() ?: ch.toString()
+                    lastState = parseState()
+                    page = 0
+                    emit(event(Phase.READY, lastState.copy(commit = top + punct)))
+                } else {
+                    NativeSmoke.rimeProcessKey(session, command.unicodeScalar, command.modifiers)
+                    page = 0
+                    emit(stateEvent())
+                }
                 val ms = android.os.SystemClock.elapsedRealtime() - t0
                 if (ms > 60) com.feelime.ime.Diagnostics.log(
                     "engine", "rimeSlow op=Key ms=$ms raw=${lastState.composing.replace(" ", "").length}")
             }
             is EngineCommand.Space -> synchronized(gate) {
+                val top = learnedTop
+                if (top != null) {
+                    NativeSmoke.rimeProcessKey(session, ESCAPE, 0)
+                    lastState = parseState()
+                    page = 0
+                    emit(event(Phase.READY, lastState.copy(commit = top)))
+                    return@synchronized
+                }
                 NativeSmoke.rimeProcessKey(session, SPACE, 0)
                 val committed = commitHarvest()
                 val state = parseState()
@@ -136,6 +161,7 @@ class RimeTextEngine(
                 // 内存表候选不在引擎里：清掉组合，直接上屏。
                 // 不能查 lastState：候选栏自动翻页后它只剩下一页的内容。
                 shownExtras[command.candidateId]?.let { text ->
+                    learned.edit().putBoolean(text, true).apply()
                     NativeSmoke.rimeProcessKey(session, ESCAPE, 0)
                     lastState = parseState()
                     page = 0
@@ -322,6 +348,7 @@ class RimeTextEngine(
         if (preedit != shownPreedit) {
             shownCandidates = emptyMap()
             shownExtras = emptyMap()
+            learnedTop = null
             shownPreedit = preedit
         }
         val candidates = json.optString("candidates").lineSequence()
@@ -351,9 +378,11 @@ class RimeTextEngine(
             .map { Candidate(EXTRA_ID + Integer.toHexString(it.hashCode()), it) }
         if (extras.isEmpty()) return list
         shownExtras = shownExtras + extras.associate { it.id to it.text }
-        val (near, far) = extras.partition { ExtraWords.isNear(it.text) }
-        val out = list.take(1) + near + list.drop(1)
-        val at = minOf(SHORT_NAME_POSITION, out.size)
+        val (top, rest) = extras.partition { learned.contains(it.text) }
+        learnedTop = top.firstOrNull()?.text
+        val (near, far) = rest.partition { ExtraWords.isNear(it.text) }
+        val out = top + list.take(1) + near + list.drop(1)
+        val at = minOf(SHORT_NAME_POSITION + top.size, out.size)
         return out.subList(0, at) + far + out.subList(at, out.size)
     }
 
