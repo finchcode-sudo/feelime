@@ -70,7 +70,8 @@ object CustomPhraseStore {
     // 39：撤掉「孒」，生僻字不进内置词表。
     // 40：批量新增人名（只落全拼码）。
     // 41：新增诗词分句表 poem-lines.tsv。
-    private const val DERIVE_VERSION = 41
+    // 42：新增「张耒」。
+    private const val DERIVE_VERSION = 42
 
     private const val T9_DIGITS = "22233344455566677778889999"
 
