@@ -373,27 +373,14 @@ class RimeTextEngine(
         /** 内置词表固定置顶，这些生僻字改排到常用字后面。 */
         private val RARE_WORDS = setOf("孒")
         private const val RARE_POSITION = 8
-        /** 内置人名：能打出来即可，排第 2 位。 */
-        private val SECOND_WORDS = setOf(
-            "奥田咲", "保坂衣里", "八挂海", "八蜜凛", "北川柚子", "坂咲美穗",
-            "柏木小夏", "波多野结衣", "滨崎真绪", "白桃花", "百田光希", "初川南",
-            "春阳萌花", "村上悠华", "纯白彩永", "雏乃花音", "大槻响",
-            "楪可怜", "渡部穗乃", "稻森雅", "都月琉衣纱", "二阶堂梦", "枫富爱",
-            "枫花恋", "宫下玲奈", "广濑奈奈美", "根尾朱里",
-            "绀野光", "惠理", "藤浦惠", "黑岛玲衣", "黑川堇",
-            "井上遥香", "加藤椿", "姬咲华", "石川澪",
-        )
 
-        private fun isDemoted(word: String) = word in RARE_WORDS || word in SECOND_WORDS
+        private fun isDemoted(word: String) = word in RARE_WORDS
 
         internal fun <T> demoteRare(list: List<T>, text: (T) -> String): List<T> {
             val (low, common) = list.partition { isDemoted(text(it)) }
             if (low.isEmpty() || common.isEmpty()) return list
-            val (rare, second) = low.partition { text(it) in RARE_WORDS }
-            val out = common.toMutableList()
-            out.addAll(1, second)
-            out.addAll(minOf(RARE_POSITION, out.size), rare)
-            return out
+            val at = minOf(RARE_POSITION, common.size)
+            return common.subList(0, at) + low + common.subList(at, common.size)
         }
 
         private const val SHIFT_MASK = 1 // kShiftMask
