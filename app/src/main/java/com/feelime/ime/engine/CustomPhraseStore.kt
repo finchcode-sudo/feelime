@@ -74,7 +74,8 @@ object CustomPhraseStore {
     // 43：新增唐宋诗人词人名 poet-names.tsv。
     // 44：新增「百里玄策」「云缨」。
     // 45：新增人名。
-    private const val DERIVE_VERSION = 45
+    // 46：诗人名、诗句移出派生表，改由 ExtraWords 内存查询。
+    private const val DERIVE_VERSION = 46
 
     private const val T9_DIGITS = "22233344455566677778889999"
 
@@ -90,18 +91,10 @@ object CustomPhraseStore {
     private fun bundledWords(context: Context): List<Pair<String, String>> = try {
         context.assets.open("builtin-words.tsv").bufferedReader(Charsets.UTF_8).use {
             DictYamlImporter.parse(it).items
-        } + tsvLines(context, "poem-lines.tsv") + tsvLines(context, "poet-names.tsv")
+        }
     } catch (_: Exception) {
         emptyList()
     }
-
-    /** 诗词分句/诗人名表（「词<TAB>全拼码」）。条数超过导入上限，直接按行读。 */
-    private fun tsvLines(context: Context, asset: String): List<Pair<String, String>> =
-        context.assets.open(asset).bufferedReader(Charsets.UTF_8).useLines { lines ->
-            lines.filter { !it.startsWith("#") && '\t' in it }
-                .map { it.substringBefore('\t') to it.substringAfter('\t') }
-                .toList()
-        }
 
     /** 预设符号词（issue #17 原始需求：箭头/对错/心星手势/动物/天象/
      * 性别符号；用户可在设置的三级页增删改）。 */

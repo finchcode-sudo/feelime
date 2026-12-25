@@ -61,7 +61,6 @@ class RimeTextEngine(
                 }
                 NativeSmoke.rimeProcessKey(session, command.unicodeScalar, command.modifiers)
                 page = 0
-                skipSecondHighlight()
                 emit(stateEvent())
                 val ms = android.os.SystemClock.elapsedRealtime() - t0
                 if (ms > 60) com.feelime.ime.Diagnostics.log(
@@ -112,7 +111,6 @@ class RimeTextEngine(
                 val hadComposing = lastState.composing.isNotEmpty()
                 NativeSmoke.rimeProcessKey(session, BACKSPACE, 0)
                 val committed = commitHarvest()
-                skipSecondHighlight()
                 val state = parseState()
                 lastState = state
                 page = 0
@@ -135,6 +133,16 @@ class RimeTextEngine(
                 // valid tap. The id's lifecycle is already composition-bound:
                 // shownCandidates is cleared whenever the preedit changes, so
                 // a stale id from another composition misses the map anyway.
+                // 内存表候选不在引擎里：清掉组合，直接上屏。
+                lastState.candidates.firstOrNull {
+                    it.id == command.candidateId && it.id.startsWith(EXTRA_ID)
+                }?.let { extra ->
+                    NativeSmoke.rimeProcessKey(session, ESCAPE, 0)
+                    lastState = parseState()
+                    page = 0
+                    emit(event(Phase.READY, lastState.copy(commit = extra.text)))
+                    return@synchronized
+                }
                 val target = shownCandidates[command.candidateId]
                     ?: return staleRevision()
                 var guard = 0
@@ -168,7 +176,6 @@ class RimeTextEngine(
                 // mid-composition commits the confirmed part together with
                 // the remaining raw letters in one go.
                 var committed = commitHarvest()
-                skipSecondHighlight()
                 var state = parseState()
                 if (committed == null && state.composing.isEmpty()) {
                     // Engines without auto-commit on the final selection need
@@ -207,7 +214,6 @@ class RimeTextEngine(
                     NativeSmoke.rimeProcessKey(session, PAGE_UP, 0)
                     parseState()
                 }
-                resetHighlight()
                 NativeSmoke.rimeProcessKey(session, DELETE, SHIFT_MASK)
                 val committed = commitHarvest()
                 val state = parseState()
@@ -237,7 +243,6 @@ class RimeTextEngine(
                     emit(event(Phase.READY, lastState))
                     return staleRevision()
                 }
-                resetHighlight()
                 repeat(target.second.coerceAtMost(15)) {
                     NativeSmoke.rimeProcessKey(session, DOWN, 0)
                 }
@@ -284,19 +289,6 @@ class RimeTextEngine(
     private var shownCandidates: Map<String, Pair<Int, Int>> = emptyMap()
     private var shownPreedit: String? = null
 
-    /** 首页开头是靠后的诗人名时，把高亮下移到第一个常用词。只在组合刚变化后调用一次。 */
-    private fun skipSecondHighlight() {
-        val json = JSONObject(NativeSmoke.rimeContext(session))
-        if (json.optInt("pageNo", 0) != 0) return
-        val values = json.optString("candidates").lineSequence().filter { it.isNotEmpty() }.toList()
-        val skip = values.indexOfFirst { it !in secondWords }
-        repeat(skip.coerceAtLeast(0)) { NativeSmoke.rimeProcessKey(session, DOWN, 0) }
-    }
-
-    private fun resetHighlight() {
-        repeat(16) { NativeSmoke.rimeProcessKey(session, UP, 0) }
-    }
-
     private fun stateEvent(): EngineEvent {
         val committed = commitHarvest()
         val state = parseState()
@@ -339,7 +331,7 @@ class RimeTextEngine(
                 Candidate(id, value)
             }
             .toList()
-            .let { list -> if (page == 0) demote(list) else list }
+            .let { list -> if (page == 0) withExtras(list, preedit) else list }
         return EngineState(
             composing = preedit,
             rawInput = preedit,
@@ -347,6 +339,15 @@ class RimeTextEngine(
             hasPreviousPage = page > 0,
             hasNextPage = candidates.isNotEmpty() && !isLastPage,
         )
+    }
+
+    /** 诗人名、诗句插在引擎首选之后（空格仍上屏首选）。 */
+    private fun withExtras(list: List<Candidate>, preedit: String): List<Candidate> {
+        val shown = list.mapTo(HashSet()) { it.text }
+        val extras = ExtraWords.lookup(preedit, "t9" in schemaId)
+            .filter { it !in shown }
+            .map { Candidate(EXTRA_ID + it, it) }
+        return if (extras.isEmpty()) list else list.take(1) + extras + list.drop(1)
     }
 
     override fun closeNative() {
@@ -369,17 +370,8 @@ class RimeTextEngine(
         private const val ESCAPE = 0xff1b
         private const val DELETE = 0xffff // XK_Delete
         private const val DOWN = 0xff54 // XK_Down (selector: next candidate)
-        private const val UP = 0xff52 // XK_Up
 
-        /** 与常用词撞键的诗人名（assets/poet-names-second.txt）：排第 2 位。 */
-        @Volatile private var secondWords: Set<String> = emptySet()
-
-        private fun demote(list: List<Candidate>): List<Candidate> {
-            val (low, common) = list.partition { it.text in secondWords }
-            if (low.isEmpty() || common.isEmpty()) return list
-            return common.take(1) + low + common.drop(1)
-        }
-
+        private const val EXTRA_ID = "extra:"
         private const val SHIFT_MASK = 1 // kShiftMask
         private val gate = Any()
         @Volatile private var globallyInitialized = false
@@ -388,10 +380,7 @@ class RimeTextEngine(
 
         fun ensureGlobalInit(context: Context) = synchronized(gate) {
             if (globallyInitialized) return
-            secondWords = runCatching {
-                context.assets.open("poet-names-second.txt").bufferedReader(Charsets.UTF_8)
-                    .useLines { it.filter(String::isNotEmpty).toHashSet() }
-            }.getOrDefault(emptySet())
+            ExtraWords.load(context)
             android.util.Log.i("FeelimeEngine", "rime global init: verifyGroup")
             val dataRoot = EngineDataStore.verifyGroup(context, "rime")
                 ?: throw EngineFailure(
