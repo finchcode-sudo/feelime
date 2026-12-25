@@ -65,7 +65,8 @@ object CustomPhraseStore {
     // 34：洪特…哈密顿算符这批只留全拼码，去掉简拼（简拼/T9 数字会顶掉嗯 en 等常用字）。
     // 35：builtin-words.tsv 新增单字「孒」（jue，词库里词频为 0 排在末尾翻不到；只落全拼码，不带简拼）。
     // 36：builtin-words.tsv 批量新增人名（只落全拼码，展示时排第 2 位）。
-    private const val DERIVE_VERSION = 36
+    // 37：人名里的假名/日文汉字改为中文写法。
+    private const val DERIVE_VERSION = 37
 
     private const val T9_DIGITS = "22233344455566677778889999"
 
