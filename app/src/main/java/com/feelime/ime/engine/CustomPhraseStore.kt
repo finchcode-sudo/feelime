@@ -67,7 +67,8 @@ object CustomPhraseStore {
     // 36：builtin-words.tsv 批量新增人名（只落全拼码，展示时排第 2 位）。
     // 37：人名里的假名/日文汉字改为中文写法。
     // 38：新增「石川澪」。
-    private const val DERIVE_VERSION = 38
+    // 39：撤掉「孒」，生僻字不进内置词表。
+    private const val DERIVE_VERSION = 39
 
     private const val T9_DIGITS = "22233344455566677778889999"
 
