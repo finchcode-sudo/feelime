@@ -334,7 +334,7 @@
         });
     }
 
-    const KEYBOARD_VERSION = '3.73.91';
+    const KEYBOARD_VERSION = '3.73.92';
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
     // 新视图忘了关所有人就叠加。现在：新视图在此登记一次（怎么判开、
@@ -10473,8 +10473,18 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'mic'] };
             // 该组合的候选字词——用户要的「完整候选界面」（t9.md §3）。
             if (this.mode === 't9') {
                 const seg = this.t9PendingSegment();
-                if (!seg) { column.hidden = true; return; }
                 column.hidden = false;
+                // 音节全选完：左列换成常用标点，列本身不撤，网格不跳动。
+                if (!seg) {
+                    T9_SIDE_CHARS.forEach(char => {
+                        const button = document.createElement('button');
+                        button.className = 'expand-variant expand-punct';
+                        button.textContent = char;
+                        button.addEventListener('click', () => this.sendSymbol(char));
+                        column.append(button);
+                    });
+                    return;
+                }
                 const makeSyllable = (syllable, disabled) => {
                     const button = document.createElement('button');
                     button.className = 'expand-variant';

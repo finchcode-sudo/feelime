@@ -2566,6 +2566,7 @@ body.expanded #preeditLine { display: none; }
     flex-direction: column;
 }
 #expandVariants[hidden] { display: none; }
+.expand-variant.expand-punct { color: var(--text); font-size: 18px; }
 .expand-variant {
     flex: none;
     border: 0;
