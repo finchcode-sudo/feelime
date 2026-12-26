@@ -334,7 +334,7 @@
         });
     }
 
-    const KEYBOARD_VERSION = '3.73.97';
+    const KEYBOARD_VERSION = '3.73.98';
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
     // 新视图忘了关所有人就叠加。现在：新视图在此登记一次（怎么判开、
@@ -8412,8 +8412,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'mic'] };
                 { key: 'theme', id: 'toolTheme', icon: 'theme', label: '色彩模式' },
                 { key: 'vibrate', id: 'toolVibrate', icon: 'vibrate', label: '按键振动' },
                 { key: 'sound', id: 'toolSound', icon: 'sound', label: '按键声音' },
-                { key: 'assoc', id: 'toolAssoc', icon: 'assoc', label: '中文联想' },
-                { key: 'onehand', id: 'toolOneHand', icon: 'onehand', label: '单手模式' },
+                                { key: 'onehand', id: 'toolOneHand', icon: 'onehand', label: '单手模式' },
                 { key: 'numpad', id: 'toolNumpad', icon: 'numpad', label: '数字键盘' },
                 { key: 'emoji', id: 'toolEmoji', icon: 'smiley', label: 'Emoji' },
                 { key: 'edit', id: 'editTool', icon: 'edit', label: '编辑工具' },

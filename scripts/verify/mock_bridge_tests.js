@@ -5024,8 +5024,8 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
 
     // 默认 4 个工具全在栏上（left=[ctrl,ime] right=[clipboard,mic]；五角星入口已移除）；
     // 仓库里是 8 个默认不上栏的开关型/动作型工具（动态创建）。
-    equal(w.$('toolbarEditorGrid').children.length, 12, 'pool starts with the 12 extra tools (手写 + #33-1 gear + #39-10 edit + #39-12 custom + 离线翻译)');
-    ['toolTheme', 'toolVibrate', 'toolSound', 'toolAssoc', 'toolOneHand',
+    equal(w.$('toolbarEditorGrid').children.length, 11, 'pool starts with the 11 extra tools (手写 + #33-1 gear + #39-10 edit + #39-12 custom + 离线翻译)');
+    ['toolTheme', 'toolVibrate', 'toolSound', 'toolOneHand',
      'toolNumpad', 'toolEmoji', 'editTool', 'toolCustom'].forEach(id => {
         assert(w.$(id), id + ' created');
     });
@@ -5042,7 +5042,7 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
     w.touchDown(x);
     w.touchUp(x);
     equal(kb().toolbarRight.join(','), 'mic', '× removes clipboard from right group');
-    equal(w.$('toolbarEditorGrid').children.length, 13, 'removed tool joins the 11 extra tools');
+    equal(w.$('toolbarEditorGrid').children.length, 12, 'removed tool joins the 11 extra tools');
 
     // 点仓库里的 favorites 加回（right 组未满 → 追加到队尾）。
     // 编辑态点仓库只做「上工具栏」：favorites 的 click 直连
@@ -5055,7 +5055,7 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
     w.touchDown(fav);
     w.touchUp(fav);
     equal(kb().toolbarRight.join(','), 'mic,clipboard', 'pool tap appends to right group');
-    equal(w.$('toolbarEditorGrid').children.length, 12, 'pool back to the 11 extra tools');
+    equal(w.$('toolbarEditorGrid').children.length, 11, 'pool back to the 11 extra tools');
 
     // #39-12：池里的定制按键必须能上栏——TOOL_CATALOG 漏登记时按钮
     // 照样创建，但接线循环遍历目录，池里那颗点不动（真机实录）。
@@ -5092,12 +5092,12 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
     w.touchDown(xOf('mic'));
     w.touchUp(xOf('mic'));
     equal(kb().toolbarRight.join(','), '', 'two removals land both in the pool');
-    equal(w.$('toolbarEditorGrid').children.length, 14,
+    equal(w.$('toolbarEditorGrid').children.length, 13,
         'pool holds both removed tools + 11 extra tools (no innerHTML wipe)');
     w.tap(w.$('toolbarEditCancel'));
     equal(kb().toolbarLeft.join(','), 'ctrl,ime', 'cancel restores left snapshot');
     equal(kb().toolbarRight.join(','), 'mic,clipboard', 'cancel restores right snapshot');
-    equal(w.$('toolbarEditorGrid').children.length, 12,
+    equal(w.$('toolbarEditorGrid').children.length, 11,
         'pool drains back to the 11 extra tools after cancel');
     equal(w.native.of('setQuickPref').filter(c => c.args[0] === 'toolbarLayout').length, 1,
         'cancel never saves');
@@ -5115,7 +5115,7 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
             w.touchUp(x);
         });
     equal(kb().toolbarLeft.length + kb().toolbarRight.length, 0, 'bar fully stripped');
-    equal(w.$('toolbarEditorGrid').children.length, 16, 'all sixteen tools in the pool (#33-1 gear + #39-10 edit + #39-12 custom + 离线翻译)');
+    equal(w.$('toolbarEditorGrid').children.length, 15, 'all fifteen tools in the pool (#33-1 gear + #39-10 edit + #39-12 custom + 离线翻译)');
     w.tap(w.$('toolbarEditDone'));
     equal(kb().toolbarEdit, false, 'empty layout saves fine');
     w.touchDown(w.$('candidateBar'));
@@ -5168,7 +5168,7 @@ test('toolbar edit mode: long-press enters, × removes to pool, tap adds back, d
     equal(st.toolbarRight.includes('ime'), true, 'ime lands in the right group');
     equal(st.toolbarLeft.length, 1, 'left group keeps one (the displaced tool)');
     equal(st.toolbarLeft.length + st.toolbarRight.length, 5, 'no tool lost in the swap');
-    equal(poolNow.children.length, 11, 'pool back to the extra tools only');
+    equal(poolNow.children.length, 10, 'pool back to the extra tools only');
     w.tap(w.$('toolbarEditCancel'));
 });
 
@@ -5188,10 +5188,10 @@ test('toolbar edit: capacity rejection toast fires at the real cap (issue #47)',
         w.touchUp(w.$(id));
     });
     equal(kb().toolbarLeft.length + kb().toolbarRight.length, 8, 'filled to capacity');
-    w.touchDown(w.$('toolAssoc'));
-    w.touchUp(w.$('toolAssoc'));
+    w.touchDown(w.$('toolNumpad'));
+    w.touchUp(w.$('toolNumpad'));
     equal(kb().toolbarLeft.length + kb().toolbarRight.length, 8, 'rejected add stays at 8');
-    equal(w.$('toolAssoc').classList.contains('editor-pool'), true,
+    equal(w.$('toolNumpad').classList.contains('editor-pool'), true,
         'rejected tool stays in the pool');
     equal(w.$('toast').textContent.includes('工具栏空间不够'), true,
         'rejection toast fires at the physical cap');
@@ -5226,7 +5226,7 @@ test('toolbar audit: a lost tool is forced back into the pool (issue #15)', {sin
 
     // 兜底完整性:13 颗工具此刻都能在 bar 或 pool 找到。
     const all = ['ctrlTool','imeSwitchButton','clipboardButton','mic',
-        'toolTheme','toolVibrate','toolSound','toolAssoc','toolOneHand',
+        'toolTheme','toolVibrate','toolSound','toolOneHand',
         'toolNumpad','toolEmoji','editTool'];
     const lost = all.filter(id => {
         const el = w.$(id);
@@ -5351,7 +5351,7 @@ test('added toolbar tools hide while composing in every mode (issue #15)', {sinc
     // 全拼/双拼/T9/日语/法语/俄语：隐藏逻辑在共用的 updateComposing 里，
     // 每种模式的 composing 都必须点亮；mic 是语音 stop 入口，必须保留。
     const modes = ['pinyin', 'double-pinyin', 't9', 'japanese', 'french', 'russian'];
-    const toggleTools = ['toolTheme', 'toolVibrate', 'toolSound', 'toolAssoc', 'toolOneHand',
+    const toggleTools = ['toolTheme', 'toolVibrate', 'toolSound', 'toolOneHand',
         'toolNumpad', 'toolEmoji'];
     let rev = 100;
     modes.forEach(mode => {
@@ -5683,9 +5683,7 @@ test('quick tiles: 中文联想/按键声音/按键振动 moved to settings (too
     world.tap(world.$('setupButton'));
     ['中文联想', '按键声音', '按键振动'].forEach(name =>
         assert(!world.tileNames().includes(name), name + ' tile removed from the quick panel'));
-    world.tap(world.$('toolAssoc'));
-    const assoc = world.native.of('setQuickPref').slice(-1)[0];
-    equal(`${assoc.args[0]}=${assoc.args[1]}`, 'association=0', 'toolbar tool still writes the pref');
+    assert(!world.$('toolAssoc'), 'toolbar tool removed');
     assert(world.native.of('setQuickPref').every(c => c.args[2] === world.tokenValue), 'writes carry the page token');
 });
 
