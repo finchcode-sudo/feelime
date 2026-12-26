@@ -39,7 +39,7 @@ internal object ExtraWords {
     private fun read(context: Context): Map<String, List<Pair<String, String>>> =
         runCatching {
             val out = HashMap<String, MutableList<Pair<String, String>>>()
-            val lines = HashSet<String>()
+            val classicLines = HashSet<String>()
             for (asset in listOf("extra-first.tsv", "poet-names.tsv", "poem-classic.tsv", "poem-lines.tsv", "extra-last.tsv")) {
                 context.assets.open(asset).bufferedReader(Charsets.UTF_8).useLines { lines ->
                     for (line in lines) {
@@ -47,13 +47,13 @@ internal object ExtraWords {
                         val code = line.substringAfter('\t')
                         val word = line.substringBefore('\t')
                         if (asset == "extra-first.tsv") first = first + word
-                        if (asset == "poem-classic.tsv") lines.add(word)
+                        if (asset == "poem-classic.tsv") classicLines.add(word)
                         if (asset == "extra-last.tsv") last = last + word
                         out.getOrPut(digits(code)) { ArrayList(1) }.add(word to code)
                     }
                 }
             }
-            classic = lines
+            classic = classicLines
             out
         }.getOrDefault(HashMap())
 
