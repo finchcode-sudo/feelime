@@ -26,6 +26,8 @@ object AssociationStore {
     /** 诗词上一句的最长字数（poem-next.tsv）。 */
     const val MAX_LINE = 16
     @Volatile private var poemTable: Map<String, String> = emptyMap()
+    /** 所有诗句（排好序），给「一句只上了前半截」接后半截。 */
+    @Volatile private var poemLines: Array<String> = emptyArray()
     private const val MAX_HOPS = 8
 
     @Volatile private var table: Map<String, List<String>>? = null
@@ -52,6 +54,7 @@ object AssociationStore {
                     lines.filter { '\t' in it }.associate { it.substringBefore('\t') to it.substringAfter('\t') }
                 }
             }.getOrDefault(emptyMap())
+            poemLines = (poemTable.keys + poemTable.values).toTypedArray().apply { sort() }
             table = runCatching { parse(tableFile(context)) }.getOrNull().orEmpty()
             prefixTable = runCatching { parse(EngineDataStore.readyFile(context, PREFIX_PATH)) }
                 .getOrNull().orEmpty()
@@ -93,6 +96,15 @@ object AssociationStore {
         val text = committed.trimEnd { !it.isLetterOrDigit() }
         for (length in minOf(MAX_LINE, text.length) downTo 4) {
             poemTable[text.substring(text.length - length)]?.let { return it }
+        }
+        // 「可堪孤馆」→「闭春寒」
+        for (length in minOf(MAX_LINE, text.length) downTo 4) {
+            val head = text.substring(text.length - length)
+            var i = poemLines.binarySearch(head).let { if (it < 0) -it - 1 else it + 1 }
+            while (i < poemLines.size && poemLines[i].startsWith(head)) {
+                if (poemLines[i].length > length) return poemLines[i].substring(length)
+                i++
+            }
         }
         return null
     }

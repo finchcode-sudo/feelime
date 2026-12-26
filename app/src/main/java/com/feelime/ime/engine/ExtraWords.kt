@@ -9,6 +9,11 @@ import android.content.Context
 internal object ExtraWords {
     @Volatile private var index: Map<String, List<Pair<String, String>>> = emptyMap()
 
+    /** [index] 的键排好序，给「诗句只打了前半截」做前缀查找。 */
+    @Volatile private var keys: Array<String> = emptyArray()
+    /** 打够这么多字母才按前缀补整句（约四个字）。 */
+    private const val PREFIX_MIN = 10
+
     /** 点名词（extra-first.tsv）：靠前放；其余短人名靠后，不挤常用词。 */
     @Volatile private var first: Set<String> = emptySet()
 
@@ -17,7 +22,11 @@ internal object ExtraWords {
     fun load(context: Context) {
         if (index.isNotEmpty()) return
         val app = context.applicationContext
-        Thread { index = read(app) }.start()
+        Thread {
+            val map = read(app)
+            keys = map.keys.toTypedArray().apply { sort() }
+            index = map
+        }.start()
     }
 
     private fun read(context: Context): Map<String, List<Pair<String, String>>> =
@@ -41,8 +50,17 @@ internal object ExtraWords {
     fun lookup(preedit: String, t9: Boolean): List<String> {
         val typed = preedit.filter { it != ' ' && it != '\'' }
         if (typed.length < 4) return emptyList()
-        val hits = index[digits(typed)] ?: return emptyList()
-        return hits.filter { t9 || it.second == typed }.map { it.first }.take(5)
+        val code = digits(typed)
+        val exact = index[code].orEmpty().filter { t9 || it.second == typed }.map { it.first }
+        if (typed.length < PREFIX_MIN) return exact.take(5)
+        val longer = ArrayList<String>()
+        var i = keys.binarySearch(code).let { if (it < 0) -it - 1 else it + 1 }
+        while (longer.size < 3 && i < keys.size && keys[i].startsWith(code)) {
+            index[keys[i++]].orEmpty()
+                .filter { it.first.length >= 5 && (t9 || it.second.startsWith(typed)) }
+                .forEach { longer.add(it.first) }
+        }
+        return (exact + longer).distinct().take(5)
     }
 
     private fun digits(code: String): String =
