@@ -75,7 +75,7 @@ object CustomPhraseStore {
     // 44：新增「百里玄策」「云缨」。
     // 45：新增人名。
     // 46：诗人名、诗句移出派生表，改由 ExtraWords 内存查询。
-    private const val DERIVE_VERSION = 47
+    private const val DERIVE_VERSION = 48
 
     private const val T9_DIGITS = "22233344455566677778889999"
 
