@@ -31,6 +31,8 @@ object AssociationStore {
     /** poem-verse.tsv 原样字节（按行排好序，直接二分，不建对象）。 */
     @Volatile private var verseBytes = ByteArray(0)
     private const val MAX_HOPS = 8
+    /** 加过的人名、词：打了前半截（濑亚），联想接后半截（美莉）。 */
+    @Volatile private var names: List<String> = emptyList()
 
     @Volatile private var table: Map<String, List<String>>? = null
     @Volatile private var prefixTable: Map<String, List<String>>? = null
@@ -56,6 +58,16 @@ object AssociationStore {
                     lines.filter { '\t' in it }.associate { it.substringBefore('\t') to it.substringAfter('\t') }
                 }
             }.getOrDefault(emptyMap())
+            names = listOf("builtin-words.tsv", "extra-first.tsv", "extra-last.tsv").flatMap { asset ->
+                runCatching {
+                    context.assets.open(asset).bufferedReader(Charsets.UTF_8).useLines { lines ->
+                        lines.filter { '\t' in it && !it.startsWith("#") }
+                            .map { it.substringBefore('\t') }
+                            .filter { it.length >= 3 }
+                            .toList()
+                    }
+                }.getOrDefault(emptyList())
+            }.distinct()
             poemLines = (poemTable.keys + poemTable.values).toTypedArray().apply { sort() }
             val app = context.applicationContext
             Thread {
@@ -87,16 +99,28 @@ object AssociationStore {
         val completions = longestSuffixHit(prefixTable.orEmpty(), committed)
         val learned = UserAssocStore.suggest(context, committed)
         val verse = nextLine(committed)
-        if (completions.isEmpty() && learned.isEmpty() && verse == null) return bigram
+        val rest = nameRest(committed)
+        if (completions.isEmpty() && learned.isEmpty() && verse == null && rest.isEmpty()) return bigram
         // 用户自己打过的在最前（次数多的靠前），再是词库前缀补全（操→作/控/场/纵），
         // 再接 bigram 的下一词，去重后截断。
         val merged = LinkedHashSet<String>()
         verse?.let { merged.add(it) }
+        rest.forEach { merged.add(it) }
         learned.take(USER_SLOTS).forEach { merged.add(it) }
         val room = if (bigram.isEmpty()) MAX_HOPS else PREFIX_SLOTS
         completions.take(room).forEach { merged.add(it) }
         bigram.forEach { merged.add(it) }
         return merged.take(MAX_HOPS)
+    }
+
+    /** [committed] 的结尾是某个加过的词的前半截（至少两个字）时给出后半截。 */
+    private fun nameRest(committed: String): List<String> {
+        for (length in minOf(MAX_LINE, committed.length) downTo 2) {
+            val head = committed.substring(committed.length - length)
+            val hits = names.filter { it.length > length && it.startsWith(head) }
+            if (hits.isNotEmpty()) return hits.take(USER_SLOTS).map { it.substring(length) }
+        }
+        return emptyList()
     }
 
     /** 光标前以某句诗词（或它的前半截）结尾时给出下一句（或后半截）。 */
