@@ -372,7 +372,7 @@ class RimeTextEngine(
     /** 内存表候选插在引擎首选之后（空格仍上屏首选）；短人名排到第 7 位起。 */
     private fun withExtras(list: List<Candidate>, preedit: String): List<Candidate> {
         val shown = list.mapTo(HashSet()) { it.text }
-        val extras = ExtraWords.lookup(preedit, "t9" in schemaId)
+        val extras = ExtraWords.lookup(preedit, "t9" in schemaId, list.map { it.text })
             .filter { it !in shown }
             // 桥只放行十六进制和冒号（FeelimeService.chooseCandidate），id 里不能带汉字。
             .map { Candidate(EXTRA_ID + Integer.toHexString(it.hashCode()), it) }

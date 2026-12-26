@@ -11,6 +11,8 @@ internal object ExtraWords {
 
     /** [index] 的键排好序，给「诗句只打了前半截」做前缀查找。 */
     @Volatile private var keys: Array<String> = emptyArray()
+    /** 三百首的句子：前缀补全时排前面。 */
+    @Volatile private var classic: Set<String> = emptySet()
     /** 打够这么多字母才按前缀补整句（约四个字）。 */
     private const val PREFIX_MIN = 10
 
@@ -32,35 +34,44 @@ internal object ExtraWords {
     private fun read(context: Context): Map<String, List<Pair<String, String>>> =
         runCatching {
             val out = HashMap<String, MutableList<Pair<String, String>>>()
-            for (asset in listOf("extra-first.tsv", "poet-names.tsv", "poem-lines.tsv")) {
+            val lines = HashSet<String>()
+            for (asset in listOf("extra-first.tsv", "poet-names.tsv", "poem-classic.tsv", "poem-lines.tsv")) {
                 context.assets.open(asset).bufferedReader(Charsets.UTF_8).useLines { lines ->
                     for (line in lines) {
                         if (line.startsWith("#") || '\t' !in line) continue
                         val code = line.substringAfter('\t')
                         val word = line.substringBefore('\t')
                         if (asset == "extra-first.tsv") first = first + word
+                        if (asset == "poem-classic.tsv") lines.add(word)
                         out.getOrPut(digits(code)) { ArrayList(1) }.add(word to code)
                     }
                 }
             }
+            classic = lines
             out
         }.getOrDefault(HashMap())
 
     /** [preedit] 是引擎回显的拼音；九宫格按数字匹配，其余按字母匹配。 */
-    fun lookup(preedit: String, t9: Boolean): List<String> {
+    fun lookup(preedit: String, t9: Boolean, heads: List<String>): List<String> {
         val typed = preedit.filter { it != ' ' && it != '\'' }
         if (typed.length < 4) return emptyList()
         val code = digits(typed)
         val exact = index[code].orEmpty().filter { t9 || it.second == typed }.map { it.first }
         if (typed.length < PREFIX_MIN) return exact.take(5)
+        // 九宫格按数字撞码太多（床上/床前同码）：整句必须以引擎给出的某个词开头。
+        val starts = heads.filter { it.length >= 2 }
         val longer = ArrayList<String>()
         var i = keys.binarySearch(code).let { if (it < 0) -it - 1 else it + 1 }
-        while (longer.size < 3 && i < keys.size && keys[i].startsWith(code)) {
+        while (i < keys.size && keys[i].startsWith(code)) {
             index[keys[i++]].orEmpty()
                 .filter { it.first.length >= 5 && (t9 || it.second.startsWith(typed)) }
+                .filter { hit -> starts.any { hit.first.startsWith(it) } }
                 .forEach { longer.add(it.first) }
         }
-        return (exact + longer).distinct().take(5)
+        longer.sortWith(
+            compareBy<String>({ word -> starts.indexOfFirst { word.startsWith(it) } }, { it !in classic }),
+        )
+        return (exact + longer.distinct().take(3)).distinct().take(5)
     }
 
     private fun digits(code: String): String =
