@@ -161,7 +161,7 @@ class RimeTextEngine(
                 // 内存表候选不在引擎里：清掉组合，直接上屏。
                 // 不能查 lastState：候选栏自动翻页后它只剩下一页的内容。
                 shownExtras[command.candidateId]?.let { text ->
-                    learned.edit().putBoolean(text, true).apply()
+                    if (!ExtraWords.isLast(text)) learned.edit().putBoolean(text, true).apply()
                     NativeSmoke.rimeProcessKey(session, ESCAPE, 0)
                     lastState = parseState()
                     page = 0
@@ -170,6 +170,12 @@ class RimeTextEngine(
                 }
                 val target = shownCandidates[command.candidateId]
                     ?: return staleRevision()
+                // 同一串输入改选了引擎的词：之前学的内存表词退回原位。
+                if (shownExtras.isNotEmpty()) {
+                    val edit = learned.edit()
+                    shownExtras.values.forEach { edit.remove(it) }
+                    edit.apply()
+                }
                 var guard = 0
                 while (page != target.first && guard++ < 64) {
                     NativeSmoke.rimeProcessKey(
@@ -378,7 +384,7 @@ class RimeTextEngine(
             .map { Candidate(EXTRA_ID + Integer.toHexString(it.hashCode()), it) }
         if (extras.isEmpty()) return list
         shownExtras = shownExtras + extras.associate { it.id to it.text }
-        val (top, rest) = extras.partition { learned.contains(it.text) }
+        val (top, rest) = extras.partition { learned.contains(it.text) && !ExtraWords.isLast(it.text) }
         learnedTop = top.firstOrNull()?.text
         val (tail, others) = rest.partition { ExtraWords.isLast(it.text) }
         val (near, far) = others.partition { ExtraWords.isNear(it.text) }
