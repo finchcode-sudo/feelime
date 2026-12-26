@@ -832,17 +832,17 @@ test('bottom row: toggle flips the quick keyboard pair', () => {
     const world = fresh();
     const toggle = world.$('modeToggle');
     assert(toggle && toggle.dataset.role === 'cnEn', 'cn-en toggle exists');
-    // default pair 拼/En: direct -> pinyin
+    // default pair 九/En: direct -> t9
     world.tap(toggle);
-    equal(world.native.of('selectMode')[0].args[0], 'pinyin', 'direct to pinyin');
-    world.engineState({ phase: 'READY', revision: 2, mode: 'pinyin', composing: '', candidates: [] });
+    equal(world.native.of('selectMode')[0].args[0], 't9', 'direct to t9');
+    world.engineState({ phase: 'READY', revision: 2, mode: 't9', composing: '', candidates: [] });
     world.tap(toggle);
-    equal(world.native.of('selectMode')[1].args[0], 'direct', 'pinyin back to direct');
+    equal(world.native.of('selectMode')[1].args[0], 'direct', 't9 back to direct');
     // a mode outside the pair returns to the pair's Chinese end (3.20.0
     // semantics; R13 replaces this for 3.21.2+ - see the gated test below)
     world.engineState({ phase: 'READY', revision: 3, mode: 'french', composing: '', candidates: [] });
     world.tap(toggle);
-    equal(world.native.of('selectMode')[2].args[0], 'pinyin', 'french falls back to pair end');
+    equal(world.native.of('selectMode')[2].args[0], 't9', 'french falls back to pair end');
 });
 
 test('toggle returns to the last user-selected mode', {
@@ -939,7 +939,7 @@ test('bottom row roles: no globe, no toolbar mode button, shorthand labels', () 
     equal(world.$('enterKey').textContent, '换行', 'enter text idle');
     const toggle = world.$('modeToggle');
     equal(toggle.querySelector('.cn-main').textContent, 'En', 'current shorthand in direct');
-    equal(toggle.querySelector('.cn-sub').textContent, '拼', 'quick-pair partner shorthand');
+    equal(toggle.querySelector('.cn-sub').textContent, '九', 'quick-pair partner shorthand');
     // space key: mic only, no mode text
     equal(world.$('spaceKey').textContent, '', 'space key carries no text');
     const mic = [...world.$('spaceKey').children].some(c => (c.tagName || '').toUpperCase() === 'SVG');
@@ -4752,11 +4752,11 @@ test('degraded short-press retries the failed mode instead of the pair', {since:
     equal(world.native.of('selectMode').slice(-1)[0].args[0], 'double-pinyin',
         'short press retries the failed mode');
     // After recovery the toggle returns to the saved pair behaviour
-    // (default pair 拼/En; mode=direct → partner is pinyin).
+    // (default pair 九/En).
     world.engineState({phase: 'READY', revision: 2, mode: 'double-pinyin', composing: '',
         degraded: true, degradedActive: false, failedMode: 'double-pinyin', degradeSeq: 1});
     world.tap(world.$('modeToggle'));
-    equal(world.native.of('selectMode').slice(-1)[0].args[0], 'pinyin',
+    equal(world.native.of('selectMode').slice(-1)[0].args[0], 't9',
         'healthy toggle flips to the pair partner');
 });
 

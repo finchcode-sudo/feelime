@@ -334,7 +334,7 @@
         });
     }
 
-    const KEYBOARD_VERSION = '3.73.102';
+    const KEYBOARD_VERSION = '3.73.103';
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
     // 新视图忘了关所有人就叠加。现在：新视图在此登记一次（怎么判开、
@@ -2181,7 +2181,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'mic'] };
             this.warming = false;
             this.seenDegradeSeq = 0;
             // Quick keyboard pair for the space-adjacent toggle.
-            this.quickPair = ['pinyin', 'direct'];
+            this.quickPair = ['t9', 'direct'];
             try {
                 const speed = parseInt(localStorage.getItem('feelime_scrub_speed') || '3', 10);
                 if (speed >= 1 && speed <= 5) this.scrubSpeed = speed;
@@ -4370,7 +4370,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'mic'] };
             try { savedPair = JSON.parse(localStorage.getItem('feelime_quick_pair') || 'null'); } catch (_) { /* unset */ }
             const current = (Array.isArray(savedPair) && savedPair.length === 2) ? savedPair : this.quickPair;
             const factory = current.length === 2 &&
-                current[0] === 'pinyin' && current[1] === 'direct';
+                (current[0] === 't9' || current[0] === 'pinyin') && current[1] === 'direct';
             if (!factory) return;
             const other = this.lastKbMode && this.lastKbMode !== 'handwriting' &&
                 MODES[this.lastKbMode] ? this.lastKbMode : 'pinyin';
@@ -12276,7 +12276,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'mic'] };
                     if (speed >= 1 && speed <= 5) this.scrubSpeed = speed;
                 } catch (_) { /* keep current */ }
             }
-            if (quickPairRemoved) this.quickPair = ['pinyin', 'direct'];
+            if (quickPairRemoved) this.quickPair = ['t9', 'direct'];
             try {
                 const pair = JSON.parse(localStorage.getItem('feelime_quick_pair') || 'null');
                 if (Array.isArray(pair) && pair.length === 2 &&

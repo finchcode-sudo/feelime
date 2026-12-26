@@ -3125,7 +3125,7 @@ function selectedQuickPair(state) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed) && parsed.length === 2) return parsed;
     } catch (_) { /* unset */ }
-    return ["pinyin", "direct"];
+    return ["t9", "direct"];
 }
 
 /** 排序真相源（评审 P1 修正）：键盘长按菜单/快捷设置拖拽共用的全序是
