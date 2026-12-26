@@ -380,10 +380,11 @@ class RimeTextEngine(
         shownExtras = shownExtras + extras.associate { it.id to it.text }
         val (top, rest) = extras.partition { learned.contains(it.text) }
         learnedTop = top.firstOrNull()?.text
-        val (near, far) = rest.partition { ExtraWords.isNear(it.text) }
+        val (tail, others) = rest.partition { ExtraWords.isLast(it.text) }
+        val (near, far) = others.partition { ExtraWords.isNear(it.text) }
         val out = top + list.take(1) + near + list.drop(1)
         val at = minOf(SHORT_NAME_POSITION + top.size, out.size)
-        return out.subList(0, at) + far + out.subList(at, out.size)
+        return out.subList(0, at) + far + out.subList(at, out.size) + tail
     }
 
     override fun closeNative() {

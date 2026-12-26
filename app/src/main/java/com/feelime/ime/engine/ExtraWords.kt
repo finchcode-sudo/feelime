@@ -11,6 +11,11 @@ internal object ExtraWords {
 
     /** [index] 的键排好序，给「诗句只打了前半截」做前缀查找。 */
     @Volatile private var keys: Array<String> = emptyArray()
+    /** extra-last.tsv：排在首页候选最后。 */
+    @Volatile private var last: Set<String> = emptySet()
+
+    fun isLast(word: String) = word in last
+
     /** 三百首的句子：前缀补全时排前面。 */
     @Volatile private var classic: Set<String> = emptySet()
     /** 打够这么多字母才按前缀补整句（约四个字）。 */
@@ -35,7 +40,7 @@ internal object ExtraWords {
         runCatching {
             val out = HashMap<String, MutableList<Pair<String, String>>>()
             val lines = HashSet<String>()
-            for (asset in listOf("extra-first.tsv", "poet-names.tsv", "poem-classic.tsv", "poem-lines.tsv")) {
+            for (asset in listOf("extra-first.tsv", "poet-names.tsv", "poem-classic.tsv", "poem-lines.tsv", "extra-last.tsv")) {
                 context.assets.open(asset).bufferedReader(Charsets.UTF_8).useLines { lines ->
                     for (line in lines) {
                         if (line.startsWith("#") || '\t' !in line) continue
@@ -43,6 +48,7 @@ internal object ExtraWords {
                         val word = line.substringBefore('\t')
                         if (asset == "extra-first.tsv") first = first + word
                         if (asset == "poem-classic.tsv") lines.add(word)
+                        if (asset == "extra-last.tsv") last = last + word
                         out.getOrPut(digits(code)) { ArrayList(1) }.add(word to code)
                     }
                 }
