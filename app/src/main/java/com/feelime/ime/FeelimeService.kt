@@ -4072,7 +4072,12 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
             onMain {
                 if (panelInputActive) return@onMain
                 if (readInkSamples(applicationContext)) handwritingEngine?.recordPick(text)
-                coordinator.pasteExternal(text)
+                // 诗词接下一句时自动带上标点
+                val before = currentInputConnection?.getTextBeforeCursor(
+                    com.feelime.ime.engine.AssociationStore.MAX_LINE + 1, 0,
+                )?.toString().orEmpty()
+                val separator = com.feelime.ime.engine.AssociationStore.poemSeparator(before, text)
+                coordinator.pasteExternal(separator + text)
                 if (readAssociation(applicationContext)) {
                     learnZhCommit(text)
                     // 表在 commit 路径已预热，这里是暖读
