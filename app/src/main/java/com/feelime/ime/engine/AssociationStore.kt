@@ -103,8 +103,11 @@ object AssociationStore {
     private fun nextLine(committed: String): String? {
         val text = committed.trimEnd { !it.isLetterOrDigit() }
         val longest = minOf(MAX_LINE, text.length)
-        for (length in longest downTo 4) {
-            val head = text.substring(text.length - length)
+        for (length in longest downTo 3) {
+            val at = text.length - length
+            // 三个字的句子（莫等闲）只认句首打的，免得撞上日常用语。
+            if (length == 3 && at > 0 && text[at - 1].isLetterOrDigit()) continue
+            val head = text.substring(at)
             poemTable[head]?.let { return it }
             val row = verseRow(head) ?: continue
             if (row.first == head && row.second.isNotEmpty()) return row.second
@@ -130,9 +133,10 @@ object AssociationStore {
     /** 点下一句时要补的标点：[before] 正好以整句结尾、且 [next] 是它的下一句才补；
      *  逗号、句号交替。后半截补全、已经打了标点的都返回空串。 */
     fun poemSeparator(before: String, next: String): String {
-        for (length in minOf(MAX_LINE, before.length) downTo 4) {
+        for (length in minOf(MAX_LINE, before.length) downTo 3) {
             val at = before.length - length
             val head = before.substring(at)
+            if (length == 3 && at > 0 && before[at - 1].isLetterOrDigit()) continue
             if (poemTable[head] != next && verseRow(head) != (head to next)) continue
             return if (at > 0 && before[at - 1] in "，,；") "。" else "，"
         }
