@@ -63,7 +63,8 @@ internal object ExtraWords {
         if (typed.length < 4) return emptyList()
         val code = digits(typed)
         val exact = index[code].orEmpty().filter { t9 || it.second == typed }.map { it.first }
-        if (typed.length < PREFIX_MIN) return exact.take(5)
+        // 引擎首选不足四个字（床前、窗前这类日常词）时不往候选里塞整句。
+        if (typed.length < PREFIX_MIN || (heads.firstOrNull()?.length ?: 0) < 4) return exact.take(5)
         // 九宫格按数字撞码太多（床上/床前同码）：整句必须以引擎给出的某个词开头。
         val starts = heads.filter { it.length >= 2 }
         val longer = ArrayList<String>()
