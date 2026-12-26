@@ -334,7 +334,7 @@
         });
     }
 
-    const KEYBOARD_VERSION = '3.73.96';
+    const KEYBOARD_VERSION = '3.73.97';
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
     // 新视图忘了关所有人就叠加。现在：新视图在此登记一次（怎么判开、
@@ -4128,7 +4128,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'mic'] };
             if (!seg) return;
             const reading = this.t9Reading();
             if (!reading) return;
-            let skip = this.t9ConfirmedLen || 0;
+            let skip = this.t9KeyCount((this._t9ConfirmedText || '').slice(0, this.t9ConfirmedLen || 0));
             let i = 0;
             while (i < reading.length && skip > 0) {
                 if (/[a-z2-9]/.test(reading.charAt(i))) skip--;
@@ -4170,7 +4170,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'mic'] };
                 this._t9PickStack = [];
                 this._t9ConfirmedText = syllable;
                 this.t9ConfirmedLen = syllable.length;
-                this.switchToVariant(syllable + seg.slice(syllable.length));
+                this.switchToVariant(this.t9Join(syllable, seg.slice(syllable.length)));
                 return;
             }
             // 键盘侧确认边界 = 已确认前缀 + 本段选中音节（引擎回显的段
@@ -4185,7 +4185,16 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'mic'] };
             this._t9ConfirmedText = head + syllable;
             this.t9ConfirmedLen = this._t9ConfirmedText.length;
             stack.push({ before: raw, beforeText: prevText, after: this._t9ConfirmedText });
-            this.switchToVariant(this._t9ConfirmedText + seg.slice(syllable.length));
+            this.switchToVariant(this.t9Join(this._t9ConfirmedText, seg.slice(syllable.length)));
+        }
+
+        t9Join(done, rest) {
+            return rest ? `${done}'${rest.replace(/^'+/, '')}` : done;
+        }
+
+        /** 串里的按键字符数（不算分隔符）。 */
+        t9KeyCount(text) {
+            return (text || '').replace(/'/g, '').length;
         }
 
         /** 退格：九宫格音节已全部点选完（没有未选尾段）时，先撤销最后一次点选
@@ -4200,7 +4209,7 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'mic'] };
             // 音节后一个键都没按、也没删过（长度没变、已选前缀还在）——比如
             // 想点 zen 却点成了 wen，立刻退格就应该回到点选前，而不是把
             // 末尾的 g 删掉。
-            const untouchedSincePick = raw.length === top.before.length &&
+            const untouchedSincePick = this.t9KeyCount(raw) === this.t9KeyCount(top.before) &&
                 raw.startsWith(top.after) && this._t9ConfirmedText === top.after;
             const allConfirmed = raw === this._t9ConfirmedText && raw === top.after;
             if (!allConfirmed && !untouchedSincePick) return false;
@@ -4210,8 +4219,13 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'mic'] };
             // 只还原到「当前已输入的长度」：点选当时 before 里带着之后才打的
             // 尾巴（yang），照搬会把已经退格删掉的字母又变回来。一个字母
             // 对应一次按键，所以截到当前 raw 的长度即可。
-            const beforeLen = raw.length;
-            this.switchToVariant(top.before.slice(0, beforeLen));
+            let keys = this.t9KeyCount(raw);
+            let end = 0;
+            while (end < top.before.length && keys > 0) {
+                if (top.before.charAt(end) !== "'") keys--;
+                end++;
+            }
+            this.switchToVariant(top.before.slice(0, end));
             return true;
         }
 
@@ -10923,7 +10937,8 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'mic'] };
                 : '';
             // 九宫格：左列依次点选的音节（t9ConfirmedLen 个字母）在拼音行里
             // 逐个变色，一眼看出已选到哪、还剩哪几段。
-            const doneLetters = (this.composing && this.mode === 't9') ? (this.t9ConfirmedLen || 0) : 0;
+            const doneLetters = (this.composing && this.mode === 't9')
+                ? this.t9KeyCount((this._t9ConfirmedText || '').slice(0, this.t9ConfirmedLen || 0)) : 0;
             if (doneLetters > 0 && preeditText) {
                 let split = 0;
                 let seen = 0;
