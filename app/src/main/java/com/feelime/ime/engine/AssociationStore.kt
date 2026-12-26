@@ -28,6 +28,8 @@ object AssociationStore {
     @Volatile private var poemTable: Map<String, String> = emptyMap()
     /** 所有诗句（排好序），给「一句只上了前半截」接后半截。 */
     @Volatile private var poemLines: Array<String> = emptyArray()
+    /** poem-verse.tsv 原样字节（按行排好序，直接二分，不建对象）。 */
+    @Volatile private var verseBytes = ByteArray(0)
     private const val MAX_HOPS = 8
 
     @Volatile private var table: Map<String, List<String>>? = null
@@ -55,6 +57,12 @@ object AssociationStore {
                 }
             }.getOrDefault(emptyMap())
             poemLines = (poemTable.keys + poemTable.values).toTypedArray().apply { sort() }
+            val app = context.applicationContext
+            Thread {
+                verseBytes = runCatching {
+                    app.assets.open("poem-verse.tsv").use { it.readBytes() }
+                }.getOrDefault(ByteArray(0))
+            }.start()
             table = runCatching { parse(tableFile(context)) }.getOrNull().orEmpty()
             prefixTable = runCatching { parse(EngineDataStore.readyFile(context, PREFIX_PATH)) }
                 .getOrNull().orEmpty()
@@ -91,23 +99,63 @@ object AssociationStore {
         return merged.take(MAX_HOPS)
     }
 
-    /** 光标前以某句诗词结尾（允许带标点）时给出下一句。 */
+    /** 光标前以某句诗词（或它的前半截）结尾时给出下一句（或后半截）。 */
     private fun nextLine(committed: String): String? {
         val text = committed.trimEnd { !it.isLetterOrDigit() }
-        for (length in minOf(MAX_LINE, text.length) downTo 4) {
-            poemTable[text.substring(text.length - length)]?.let { return it }
-        }
-        // 「可堪孤馆」→「闭春寒」
-        for (length in minOf(MAX_LINE, text.length) downTo 4) {
+        val longest = minOf(MAX_LINE, text.length)
+        for (length in longest downTo 4) {
             val head = text.substring(text.length - length)
-            var i = poemLines.binarySearch(head).let { if (it < 0) -it - 1 else it + 1 }
-            while (i < poemLines.size && poemLines[i].startsWith(head)) {
-                if (poemLines[i].length > length) return poemLines[i].substring(length)
-                i++
+            poemTable[head]?.let { return it }
+            val row = verseRow(head) ?: continue
+            if (row.first == head && row.second.isNotEmpty()) return row.second
+        }
+        for (length in longest downTo 3) {
+            val at = text.length - length
+            // 三个字太容易撞上日常用语，只认句首打的。
+            if (length == 3 && at > 0 && text[at - 1].isLetterOrDigit()) continue
+            val head = text.substring(at)
+            if (length >= 4) {
+                var i = poemLines.binarySearch(head).let { if (it < 0) -it - 1 else it + 1 }
+                while (i < poemLines.size && poemLines[i].startsWith(head)) {
+                    if (poemLines[i].length > length) return poemLines[i].substring(length)
+                    i++
+                }
             }
+            val line = verseRow(head)?.first ?: continue
+            if (line.length > length && line.startsWith(head)) return line.substring(length)
         }
         return null
     }
+
+    /** 第一条不小于 [head] 且以它开头的行：句子 to 下一句。 */
+    private fun verseRow(head: String): Pair<String, String>? {
+        if (head.any { !it.isLetterOrDigit() }) return null
+        val data = verseBytes
+        val key = head.toByteArray(Charsets.UTF_8)
+        var low = 0
+        var high = data.size
+        while (low < high) {
+            var start = (low + high) / 2
+            while (start > low && data[start - 1] != NEWLINE) start--
+            var i = 0
+            while (i < key.size && data[start + i] == key[i]) i++
+            if (i < key.size && (data[start + i].toInt() and 0xff) < (key[i].toInt() and 0xff)) {
+                var end = start
+                while (end < data.size && data[end] != NEWLINE) end++
+                low = end + 1
+            } else {
+                high = start
+            }
+        }
+        if (low >= data.size) return null
+        var end = low
+        while (end < data.size && data[end] != NEWLINE) end++
+        val row = String(data, low, end - low, Charsets.UTF_8)
+        if (!row.startsWith(head)) return null
+        return row.substringBefore('\t') to row.substringAfter('\t', "")
+    }
+
+    private const val NEWLINE: Byte = 10
 
     private fun longestSuffixHit(map: Map<String, List<String>>, committed: String): List<String> {
         for (length in minOf(MAX_SUFFIX, committed.length) downTo 1) {
