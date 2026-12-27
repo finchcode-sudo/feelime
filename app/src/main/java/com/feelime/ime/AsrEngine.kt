@@ -126,6 +126,15 @@ class AsrEngine(
         }
     }
 
+    /** 键盘弹出时先把模型读进内存，点麦克风就不用等「启动识别」。 */
+    fun prewarm() {
+        if (released.get() || starting.get()) return
+        worker.execute {
+            runCatching { ensureRecognizer(notify = false) }
+                .onFailure { Log.w(TAG, "Voice prewarm failed", it) }
+        }
+    }
+
     fun stop() {
         stopRequested.set(true)
         running.set(false)
@@ -179,8 +188,8 @@ class AsrEngine(
 
     /** Resolve all roles at each start: optional downloads and backend
      * changes must take effect without restarting the IME service. */
-    private fun ensureRecognizer(): Boolean {
-        listener.onLoading()
+    private fun ensureRecognizer(notify: Boolean = true): Boolean {
+        if (notify) listener.onLoading()
         val selected = selectedModels()
         if (recognizer != null && loadedModels == selected) return true
         releaseRecognizerChain()

@@ -481,11 +481,17 @@ class ModelStore(
         if (cached != null && cached.version == model.version && cached.files == fingerprints) {
             return ModelSource.Directory(root.absolutePath)
         }
-        if (model.files.any { spec ->
-                sha256(File(root, spec.path)) != spec.sha256
-            }) {
-            verifiedInstallCache.remove(model.id)
-            return null
+        // 校验结果跨进程记住：文件没变就不再把整个模型重算一遍 sha256。
+        val stamp = model.version + fingerprints.toString()
+        val key = "verified:" + model.id
+        if (backendPreferences.getString(key, null) != stamp) {
+            if (model.files.any { spec ->
+                    sha256(File(root, spec.path)) != spec.sha256
+                }) {
+                verifiedInstallCache.remove(model.id)
+                return null
+            }
+            backendPreferences.edit().putString(key, stamp).apply()
         }
         verifiedInstallCache[model.id] = VerifiedInstall(model.version, fingerprints)
         return ModelSource.Directory(root.absolutePath)

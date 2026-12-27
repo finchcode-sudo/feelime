@@ -1597,6 +1597,9 @@ class FeelimeService : InputMethodService(), AsrEngine.Listener, HandwritingEngi
     }
 
     override fun onStartInputView(editorInfo: EditorInfo?, restarting: Boolean) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        ) engine.prewarm()
         super.onStartInputView(editorInfo, restarting)
         // v3 埋点（issue #13）：「调出键盘」的 UI 侧时刻（engine 侧的
         // editorStart 在 onStartInput，两件事不总同拍）。
