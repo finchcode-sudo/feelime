@@ -9361,13 +9361,12 @@ test('handwriting round-5: the bottom-row key is the standard quick-pair toggle 
     const modeKey = world.$('modeToggle');
     assert(modeKey && modeKey.dataset.lp === 'mode-menu', 'standard toggle key rendered');
     equal(world.native.of('switchInputMethod').length, 0, 'system picker untouched');
-    // 键面 = 当前模式简写（大）+ 配对目标（小）：出厂默认对（拼/En）在
-    // 进手写时迁成 手写↔上次键盘——fresh world 没有历史，落到 拼。
+    // 键面 = 当前模式简写（大）+ 配对目标（小）：进手写不改用户的对。
     equal(modeKey.querySelector('.cn-main').textContent, '手', 'current shorthand leads');
-    equal(modeKey.querySelector('.cn-sub').textContent, '拼', 'pair target previews');
-    // 短按 = 翻 quick-pair（手 → 拼），不再开菜单。
+    equal(modeKey.querySelector('.cn-sub').textContent, '九', 'pair target previews');
+    // 短按 = 去配对首项，不开菜单。
     world.tap(modeKey);
-    equal(world.native.of('selectMode').filter(c => c.args[0] === 'pinyin').length, 1,
+    equal(world.native.of('selectMode').filter(c => c.args[0] === 't9').length, 1,
         'tap flips to the pair partner');
     assert(!world.$('modeMenu').classList.contains('open'), 'tap does not open the menu');
     // 长按 = 完整模式菜单（锚在 #modeToggle 上，round-4 通道保留）。
@@ -9383,34 +9382,21 @@ test('handwriting round-5: the bottom-row key is the standard quick-pair toggle 
     assert(!items[items.length - 1].textContent.includes('快捷切换'),
         'no pair editor entry in the menu tail (round-6 removed)');
     world.tap(items[1]); // 全拼
-    equal(world.native.of('selectMode').filter(c => c.args[0] === 'pinyin').length, 2,
+    equal(world.native.of('selectMode').filter(c => c.args[0] === 'pinyin').length, 1,
         'picking a mode rides selectMode');
     assert(!world.$('modeMenu').classList.contains('open'), 'menu closed after the pick');
 });
 
 
 
-test('handwriting round-5: quick-pair adopts 手写↔last keyboard on first entry (factory pair only)', {since: '3.59.0'}, () => {
+test('handwriting never rewrites the quick-pair', {since: '3.59.0'}, () => {
     const world = fresh();
+    world.storage.set('feelime_quick_pair', JSON.stringify(['t9', 'direct']));
     world.hello({ mode: 'pinyin' });
-    equal(world.storage.get('feelime_last_kb_mode'), 'pinyin', 'last keyboard tracked');
     world.hello({ mode: 'handwriting', engineDataReady: HANDWRITING_READY });
+    equal(world.storage.get('feelime_last_kb_mode'), 'pinyin', 'last keyboard tracked');
     equal(JSON.parse(world.storage.get('feelime_quick_pair')).join('/'),
-        'handwriting/pinyin', 'factory pair migrates to 手写↔上次键盘');
-    equal(world.$('modeToggle').querySelector('.cn-sub').textContent, '拼',
-        'toggle previews the pair target');
-    // 回到全拼（引擎 echo 通道）：切换键翻回手写，双向都成立。
-    world.engineState({ phase: 'READY', revision: 2, mode: 'pinyin', composing: '', candidates: [] });
-    world.tap(world.$('modeToggle'));
-    equal(world.native.of('selectMode').slice(-1)[0].args[0], 'handwriting',
-        'pinyin flips straight back to handwriting');
-    // 用户定制过的对（设置页键盘选择保存的）不动：3.60 起编辑器入口
-    // 外移，直接落同一 localStorage 键模拟定制结果。
-    const custom = fresh();
-    custom.storage.set('feelime_quick_pair', JSON.stringify(['direct', 'double-pinyin']));
-    custom.hello({ mode: 'handwriting', engineDataReady: HANDWRITING_READY });
-    equal(JSON.parse(custom.storage.get('feelime_quick_pair')).join('/'),
-        'direct/double-pinyin', 'customized pair untouched');
+        't9/direct', 'pair untouched');
 });
 
 test('handwriting round-4: horizontal drag on the space bar scrubs the cursor', {since: '3.59.0'}, () => {

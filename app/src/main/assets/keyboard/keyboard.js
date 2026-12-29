@@ -334,7 +334,7 @@
         });
     }
 
-    const KEYBOARD_VERSION = '3.73.124';
+    const KEYBOARD_VERSION = '3.73.125';
     // #39-12 收口：整屏级互斥视图注册表（单一事实源）。统计浮层、
     // 定制面板两轮同款叠层事故的根因是互关调用散装在各个 toggle 里，
     // 新视图忘了关所有人就叠加。现在：新视图在此登记一次（怎么判开、
@@ -4352,32 +4352,11 @@ const TOOLBAR_DEFAULT = { left: ['ctrl', 'ime'], right: ['clipboard', 'mic'] };
             return button;
         }
 
-        /** 手写接入 quick-pair（round-5）：非手写模式记下「上次使用的
-         * 键盘」；进手写时若配对还是出厂默认（拼/En，用户从未定制过），
-         * 迁成 手写↔该键盘——切换键在两个方向都立即可用（拼 ⇄ 手）。
-         * 定制过的对不动（含用户特意选回 拼/En 的情形），改对走
-         * 模式菜单/设置页的 快捷切换 入口。 */
+        /** 记录「上次使用的非手写键盘」。进手写不改用户的快捷切换对。 */
         adoptQuickPairForHandwriting(nextMode) {
-            if (nextMode !== 'handwriting') {
-                this.lastKbMode = nextMode;
-                try { localStorage.setItem('feelime_last_kb_mode', nextMode); } catch (_) {}
-                return;
-            }
-            // 「用户从未定制过」以持久值为准：内存对可能滞后（备份恢复刚
-            // 写 storage、hello 尾部才同步内存），单看内存会把刚恢复的定制
-            // 对误迁成 手写↔X。
-            let savedPair = null;
-            try { savedPair = JSON.parse(localStorage.getItem('feelime_quick_pair') || 'null'); } catch (_) { /* unset */ }
-            const current = (Array.isArray(savedPair) && savedPair.length === 2) ? savedPair : this.quickPair;
-            const factory = current.length === 2 &&
-                (current[0] === 't9' || current[0] === 'pinyin') && current[1] === 'direct';
-            if (!factory) return;
-            const other = this.lastKbMode && this.lastKbMode !== 'handwriting' &&
-                MODES[this.lastKbMode] ? this.lastKbMode : 'pinyin';
-            this.quickPair = ['handwriting', other];
-            try {
-                localStorage.setItem('feelime_quick_pair', JSON.stringify(this.quickPair));
-            } catch (_) {}
+            if (nextMode === 'handwriting') return;
+            this.lastKbMode = nextMode;
+            try { localStorage.setItem('feelime_last_kb_mode', nextMode); } catch (_) {}
         }
 
         /** The saved pair alone determines the shortcut. A temporary mode
